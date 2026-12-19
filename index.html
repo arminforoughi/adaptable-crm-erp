@@ -21,6 +21,7 @@ small,.mut{color:var(--mut);font-size:13px}
 /* Studio bar: belongs to you, not to the client */
 #bar{background:#111113;color:#fff;display:flex;align-items:center;gap:8px;padding:6px 12px;font-family:Figtree,system-ui,sans-serif;--ac:#fff}
 #tabs{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none;padding:3px}
+#bar>button[hidden]{display:none!important}
 #tabs button,#bar>button{flex:none;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 13px;border-radius:20px;font-weight:600;font-size:14px;white-space:nowrap}
 #tabs button[aria-pressed=true]{background:#fff;color:#111}
 #tabs i{width:12px;height:12px;border-radius:50%;border:1px solid #fff8}
@@ -53,7 +54,7 @@ small,.mut{color:var(--mut);font-size:13px}
 #hits:empty{display:none}#hits button,#hits p{display:block;width:100%;padding:10px 14px}#hits button:hover,#hits button:focus{background:var(--tint)}
 #main{grid-area:main;overflow:auto;padding:8px 22px 28px}
 .in,select.in{min-height:42px;border:1px solid light-dark(#a3a3ad,#62626c);background:var(--lift);border-radius:var(--r,8px);padding:7px 11px;width:100%}
-select.in{width:auto;max-width:100%}
+select.in{width:auto;max-width:100%}select.in[hidden]{display:none}
 .btn{min-height:42px;padding:0 15px;border-radius:var(--r,8px);font-weight:650;border:1px solid light-dark(#a3a3ad,#62626c);background:var(--lift);display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
 .btn:hover{border-color:var(--ink)}.btn.p{background:var(--ac);color:var(--on);border-color:var(--ac)}.btn.p:hover{filter:brightness(.93)}
 .btn.s{min-height:34px;padding:0 11px;font-size:13.5px}
@@ -125,7 +126,7 @@ label.k{display:flex;align-items:center;gap:9px;min-height:40px;font-weight:600;
 
 /* Customizer */
 #panel{width:372px;border-left:1px solid var(--line);background:light-dark(#f4f4f5,#1b1b1e);display:flex;flex-direction:column;min-height:0;--r:8px;--ac:light-dark(#111113,#fff);--on:light-dark(#fff,#111)}
-#panel header h2{flex:1}#ptabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);padding:0 10px;flex:none}
+#panel header h2{flex:1}#ptabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:0 10px;flex:none}
 #ptabs button{min-height:42px;padding:0 9px;font-weight:600;font-size:14px;color:var(--mut);border-bottom:3px solid transparent;flex:none}#ptabs [aria-selected=true]{color:var(--ink);border-color:var(--ink)}
 #pbody{flex:1;overflow:auto;padding:16px 18px;display:grid;gap:18px;align-content:start}
 #panel footer{padding:10px 18px;border-top:1px solid var(--line);display:flex;gap:8px}
@@ -176,17 +177,22 @@ textarea.in{font:13px/1.5 ui-monospace,monospace;height:300px;resize:vertical}
 <div id="modal" hidden></div><div id="toast" role="status"></div>
 <script>
 {
-const $=s=>document.querySelector(s),cp=o=>JSON.parse(JSON.stringify(o)),uid=()=>Math.random().toString(36).slice(2,8);
+/* X is set by web/live.js when the server runs this page; without it, everything stays in the browser. */
+const X=window.CRM_LIVE;
+const $=s=>document.querySelector(s),cp=o=>JSON.parse(JSON.stringify(o)),uid=()=>[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const P={home:'M3 11l9-7 9 7v9H3zM9 20v-6h6v6',deals:'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z',contacts:'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-7 7-7s7 3 7 7M16 4a4 4 0 010 7M18 14c2 1 4 3 4 7',schedule:'M4 5h16v16H4zM4 10h16M8 2v5M16 2v5',orders:'M6 4h12v17H6zM9 2h6v4H9zM9 11h6M9 15h6',stock:'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9',invoices:'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',x:'M5 5l14 14M19 5L5 19',up:'M6 15l6-6 6 6',dn:'M6 9l6 6 6-6',bin:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14'};
 const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const MODS=['home','deals','contacts','schedule','orders','stock','invoices'];
+const CUR=['USD','EUR','GBP','CAD','AUD','NZD','CHF','SEK','NOK','DKK','AED','INR','SGD','ZAR'];
 const FONTS=['Barlow','Figtree','IBM Plex Sans','Literata','Nunito Sans'];
+const WM={stages:'deals',next:'deals',today:'schedule',low:'stock',unpaid:'invoices'};
 const WID={kpi:'Key figures',stages:'Value by stage',today:'Schedule',next:'Follow-ups due',low:'Low stock',unpaid:'Unpaid invoices'};
 
 /* ---------- Mock clients ---------- */
 const mk=(cfg,d)=>{
  const L=a=>(a||[]).map(([i,q])=>({i:'i'+i,q}));
+ cfg.sample=true;cfg.roles.forEach((r,i)=>r.id='r'+i);
  return{role:0,page:'home',cfg,data:{
  contacts:d.c.map((r,i)=>({id:'c'+i,name:r[0],org:r[1],city:r[2],phone:r[3],tag:r[4]})),
  items:d.i.map((r,i)=>({id:'i'+i,name:r[0],min:r[2],price:r[3],sup:r[4],inc:r[5]||0,moves:[{d:-30,q:r[1]+12,w:'Opening count'},{d:-4,q:-12,w:'Used on earlier work'}]})),
@@ -246,21 +252,23 @@ const KEY='adapt-crm-1';let dm=null,S,hist=[],lastKey,lastT=0,drag;
 let u={open:null,cust:false,tab:'Look',sort:['due',1],own:'',day:0};
 const K=()=>S.cl[S.cur],C=()=>K().cfg,D=()=>K().data,W=(k,n=1)=>esc(C().w[k][n]);
 const fresh=()=>({cur:'sun',cl:{sun:SEED.sun(),den:SEED.den(),nor:SEED.nor()}});
-const save=()=>{if(dm)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const save=()=>{if(dm)return;if(X)return X.changed();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 function commit(fn,key){const t=Date.now();if(!key||key!==lastKey||t-lastT>1500){hist.push(JSON.stringify(S));if(hist.length>40)hist.shift()}lastKey=key;lastT=t;fn();save()}
-const cash=n=>new Intl.NumberFormat(C().loc,{style:'currency',currency:C().cur,maximumFractionDigits:0}).format(n||0);
-const dt=o=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+(+o||0));return d};
+const cash=n=>new Intl.NumberFormat(C().loc,{style:'currency',currency:C().cur,minimumFractionDigits:Number.isInteger(+(+n||0).toFixed(2))?0:2,maximumFractionDigits:2}).format(n||0);
+let base=new Date();   /* the day that day offsets count from */
+const dt=o=>{const d=new Date(base);d.setHours(12,0,0,0);d.setDate(d.getDate()+(+o||0));return d};
 const fd=o=>o===0?'Today':o===1?'Tomorrow':o===-1?'Yesterday':dt(o).toLocaleDateString(C().loc,{day:'numeric',month:'short'});
 const iso=o=>{const d=dt(o);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const off=v=>{const[a,b,c]=v.split('-').map(Number);return Math.round((new Date(a,b-1,c,12)-dt(0))/864e5)};
 const hm=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round(h%1*60)).padStart(2,'0');
 const by=(l,id)=>D()[l].find(x=>x.id===id),con=id=>{const c=by('contacts',id);return c?esc(c.org||c.name):'No one'};
-const qty=i=>i.moves.reduce((a,m)=>a+m.q,0),lsum=x=>x.lines.reduce((a,l)=>a+l.q*(by('items',l.i)?.price||0),0);
+const qty=i=>i.moves.reduce((a,m)=>a+m.q,0),lsum=x=>x.lines.reduce((a,l)=>a+Math.round(l.q*(l.p??by('items',l.i)?.price??0)*100)/100,0);
 const val=d=>C().lineTotal?lsum(d):+d.value||0,tot=o=>C().lineTotal?lsum(o):+o.total||0;
 const won=d=>!!C().stages.find(s=>s.id===d.stage)?.won,ini=n=>esc(n.replace(/^Dr /,'').split(' ').map(w=>w[0]).join('').slice(0,2));
 const lum=h=>{const v=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2]};
 const on=h=>lum(h)>.179?'#111113':'#ffffff';
 const label=m=>m==='home'?'Home':W({deals:'deal',contacts:'contact',schedule:'event',orders:'order',stock:'item',invoices:'invoice'}[m]);
+const boss=()=>!X||!!dm||K().admin,sees=m=>mods().includes(m);
 const mods=()=>C().mods.filter(m=>!C().roles[K().role].hide.includes(m));
 const lows=()=>D().items.filter(i=>qty(i)<i.min),owed=()=>D().invs.filter(v=>!v.paid);
 const fval=(f,v)=>f.type==='check'?(v?'Yes':'No'):f.type==='date'?(v===''||v==null?'':fd(v)):esc(v??'');
@@ -268,7 +276,7 @@ const opts=(a,v)=>a.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).
 let tt;function toast(m,a,l){$('#toast').innerHTML=`<span>${esc(m)}</span>`+(a?`<button ${a}>${esc(l)}</button>`:'');clearTimeout(tt);tt=setTimeout(()=>$('#toast').innerHTML='',6000)}
 
 /* ---------- Chrome ---------- */
-function bar(){$('#tabs').innerHTML=Object.entries(S.cl).map(([id,c])=>`<button data-a="client" data-id="${id}" aria-pressed="${id===S.cur}"><i style="background:${esc(c.cfg.th.ac)}"></i>${esc(c.cfg.name)}</button>`).join('')+'<button data-a="newclient">+ New client</button>';
+function bar(){$('#tabs').innerHTML=Object.entries(S.cl).map(([id,c])=>`<button data-a="client" data-id="${id}" aria-pressed="${id===S.cur}"><i style="background:${esc(c.cfg.th.ac)}"></i>${esc(c.cfg.name)}</button>`).join('')+(!X||dm||X.studio?'<button data-a="newclient">+ New client</button>':'');$('#cust').hidden=!boss();
  $('#undo').disabled=!hist.length;$('#cust').setAttribute('aria-pressed',u.cust)}
 function theme(){const t=C().th,o=on(t.ac),s=$('#app').style,dk=t.fill==='dark',br=t.fill==='brand';
  const den={compact:['9px','7px','6px'],regular:['13px','9px','10px'],roomy:['17px','12px','14px']}[t.den];
@@ -277,15 +285,16 @@ function theme(){const t=C().th,o=on(t.ac),s=$('#app').style,dk=t.fill==='dark',
 const mark=()=>`<span class="mark">${C().logo?`<img alt="" src="${esc(C().logo)}">`:ini(C().name)}</span>`;
 function nav(){const n={stock:lows().length,invoices:owed().filter(v=>v.due<0).length,orders:D().orders.filter(o=>o.st==='Open').length};
  $('#nav').innerHTML=`<div class="brand">${mark()}<span>${esc(C().name)}</span></div>`+mods().map(m=>`<button data-a="go" data-id="${m}" ${K().page===m?'aria-current="page"':''}>${ic(m)}<span>${label(m)}</span>${n[m]?`<b>${n[m]}</b>`:''}</button>`).join('')}
+const OF={deal:'deals',contact:'contacts',order:'orders',item:'stock',invoice:'invoices',event:'schedule'};
 const NEW={home:'deal',deals:'deal',contacts:'contact',schedule:'event',orders:'order',stock:'item',invoices:'invoice'};
-function top(){const p=K().page,k=p==='home'&&!mods().includes('deals')?'event':NEW[p];
+function top(){const p=K().page,k=p!=='home'?NEW[p]:['deal','event','order','item','contact','invoice'].find(t=>sees(OF[t]));
  $('#top').innerHTML=`<h1>${p==='home'?'Home':label(p)}</h1><div id="find"><label class="sr" for="q">Search</label><input class="in" id="q" type="search" placeholder="Search" autocomplete="off"><div id="hits"></div></div>
- <label class="sr" for="role">View as role</label><select class="in" id="role" title="View as role">${C().roles.map((r,i)=>`<option value="${i}" ${i===K().role?'selected':''}>${esc(r.n)}</option>`).join('')}</select>
- <button class="btn p" data-a="new" data-id="${k}">New ${W(k,0).toLowerCase()}</button>`}
+ ${boss()?'<label class="sr" for="role">View as role</label>':''}<select class="in" id="role" title="View as role" ${boss()?'':'hidden'}>${C().roles.map((r,i)=>`<option value="${i}" ${i===K().role?'selected':''}>${esc(r.n)}</option>`).join('')}</select>
+ ${k?`<button class="btn p" data-a="new" data-id="${k}">New ${W(k,0).toLowerCase()}</button>`:''}`}
 
 /* ---------- Screens ---------- */
 const V={
- home(){return`<div class="home ${u.cust?'edit':''}">${C().home.map((w,i)=>`<section class="w ${w.s} ${w.k==='kpi'?'kpi':''}" ${u.cust?`draggable="true" data-w="${i}"`:''}>${WG[w.k](w.s)}</section>`).join('')||'<p>Nothing on this home screen yet. Open Customize, then Home, to add blocks.</p>'}</div><p class="mut" style="margin-top:16px">All companies, people and figures here are sample data.</p>`},
+ home(){return`<div class="home ${u.cust?'edit':''}">${C().home.map((w,i)=>WM[w.k]&&!sees(WM[w.k])?'':`<section class="w ${w.s} ${w.k==='kpi'?'kpi':''}" ${u.cust?`draggable="true" data-w="${i}"`:''}>${WG[w.k](w.s)}</section>`).join('')||'<p>Nothing on this home screen yet. Open Customize, then Home, to add blocks.</p>'}</div>${!X||dm||C().sample?'<p class="mut" style="margin-top:16px">All companies, people and figures here are sample data.</p>':''}`},
  deals(){const L=D().deals.filter(d=>!u.own||d.owner===u.own),v=C().dealView;
   const bar=`<div class="tools"><div class="seg">${['board','table'].map(x=>`<button data-a="set" data-p="cfg.dealView" data-v='"${x}"' aria-pressed="${v===x}">${x==='board'?'Board':'Table'}</button>`).join('')}</div><label class="sr" for="own">Owner</label><select class="in" id="own"><option value="">Everyone</option>${opts(C().people,u.own)}</select><span class="mut">${L.length} ${W('deal').toLowerCase()}, ${cash(L.reduce((a,d)=>a+val(d),0))}</span></div>`;
   if(v==='board')return bar+`<div class="board">${C().stages.map(s=>{const l=L.filter(d=>d.stage===s.id);return`<section class="col ${s.won?'won':''}" data-drop="${s.id}"><header><span>${esc(s.name)} <span class="mut">${l.length}</span></span><span>${cash(l.reduce((a,d)=>a+val(d),0))}</span></header><div>${l.map(card).join('')}</div></section>`}).join('')}</div>`;
@@ -301,14 +310,14 @@ const V={
 const lk=(t,id,s)=>`<button class="link" data-a="open" data-t="${t}" data-id="${id}">${esc(s)}</button>`;
 const due=(o,done)=>!done&&o<0?`<span class="chip bad">${fd(o)}</span>`:fd(o);
 const vst=v=>v.paid?'<span class="chip ok">Paid</span>':v.due<0?`<span class="chip bad">${-v.due} day${v.due===-1?'':'s'} late</span>`:'<span class="chip">Sent</span>';
-const step=o=>o.st==='Open'?`<button class="btn s" data-a="fulfil" data-id="${o.id}">Complete</button>`:o.st==='Fulfilled'?`<button class="btn s" data-a="bill" data-id="${o.id}">Create ${W('invoice',0).toLowerCase()}</button>`:'';
+const step=o=>o.st==='Open'?`<button class="btn s" data-a="fulfil" data-id="${o.id}">Complete</button>`:o.st==='Fulfilled'&&sees('invoices')?`<button class="btn s" data-a="bill" data-id="${o.id}">Create ${W('invoice',0).toLowerCase()}</button>`:'';
 const re=i=>i.inc?`<button class="btn s" data-a="receive" data-id="${i.id}">Receive ${i.inc}</button>`:`<button class="btn s" data-a="reorder" data-id="${i.id}">Reorder</button>`;
 const tr=(t,id,cells)=>`<tr data-a="open" data-t="${t}" data-id="${id}">${cells.map(c=>`<td data-l="${c[0]}" class="${c[2]?'n':''}"><span>${c[1]}</span></td>`).join('')}</tr>`;
 const tbl=(h,rows,num=[])=>rows.length?`<div class="scroll"><table class="stack"><thead><tr>${h.map((x,i)=>`<th class="${num.includes(i)?'n':''}">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(([t,id,c])=>tr(t,id,c.map((x,i)=>[h[i],x,num.includes(i)]))).join('')}</tbody></table></div>`:'<p>Nothing here yet. Use the New button to add the first one.</p>';
 const card=d=>`<article class="card" draggable="true" tabindex="0" role="button" data-a="open" data-t="deal" data-id="${d.id}"><strong>${esc(d.title)}</strong><small>${con(d.c)}</small>${C().fields.some(f=>f.card)?`<dl>${C().fields.filter(f=>f.card).map(f=>`<div><dt>${esc(f.label)}</dt><dd>${fval(f,d.f[f.id])||'Not set'}</dd></div>`).join('')}</dl>`:''}<div class="row"><b>${cash(val(d))}</b><span class="row">${due(d.due,won(d))}<span class="av" title="${esc(d.owner)}">${ini(d.owner)}</span></span></div>${won(d)&&!d.order&&mods().includes('orders')?`<button class="btn p s" data-a="mkorder" data-id="${d.id}">Create ${W('order',0).toLowerCase()}</button>`:''}</article>`;
-function sched(s){const E=D().events,R=C().res;
- if(C().sched==='day')return`<div class="scroll"><div class="day" style="--n:${R.length}"><header></header>${R.map(r=>`<header>${esc(r)}</header>`).join('')}<div class="hrs">${Array.from({length:10},(_,i)=>`<div>${hm(8+i)}</div>`).join('')}</div>${R.map((r,i)=>`<div class="lane" data-a="slot" data-r="${i}" data-d="${s}">${E.filter(e=>e.day===s&&e.who===r).map(e=>`<button class="ev" draggable="true" data-a="open" data-t="event" data-id="${e.id}" style="top:${(e.h-8)*52}px;height:${Math.max(e.len*52-2,25)}px"><b>${hm(e.h)} ${esc(e.title)}${e.len<.75?', '+con(e.c):''}</b>${e.len<.75?'':con(e.c)}</button>`).join('')}</div>`).join('')}</div></div>`;
- return`<div class="scroll"><div class="ppl" style="grid-template-columns:110px repeat(5,minmax(0,1fr))"><div></div>${[0,1,2,3,4].map(i=>`<strong>${dt(s+i).toLocaleDateString(C().loc,{weekday:'short',day:'numeric'})}</strong>`).join('')}${R.map((r,ri)=>`<strong>${esc(r)}</strong>`+[0,1,2,3,4].map(i=>`<div class="cell" data-r="${ri}" data-d="${s+i}">${E.filter(e=>e.day===s+i&&e.who===r).sort((a,b)=>a.h-b.h).map(e=>`<button class="ev" draggable="true" data-a="open" data-t="event" data-id="${e.id}"><b>${esc(e.title)}</b>${hm(e.h)}, ${con(e.c)}</button>`).join('')}<button class="add" data-a="slot" data-r="${ri}" data-d="${s+i}">+ Add</button></div>`).join('')).join('')}</div></div>`}
+function sched(s){const E=D().events,R=[...new Set([...C().res,...E.filter(e=>e.day>=s&&e.day<s+(C().sched==='day'?1:5)).map(e=>e.who)])];
+ if(C().sched==='day')return`<div class="scroll"><div class="day" style="--n:${R.length}"><header></header>${R.map(r=>`<header>${esc(r)}</header>`).join('')}<div class="hrs">${Array.from({length:10},(_,i)=>`<div>${hm(8+i)}</div>`).join('')}</div>${R.map(r=>`<div class="lane" data-a="slot" data-r="${esc(r)}" data-d="${s}">${E.filter(e=>e.day===s&&e.who===r).map(e=>`<button class="ev" draggable="true" data-a="open" data-t="event" data-id="${e.id}" style="top:${(e.h-8)*52}px;height:${Math.max(e.len*52-2,25)}px"><b>${hm(e.h)} ${esc(e.title)}${e.len<.75?', '+con(e.c):''}</b>${e.len<.75?'':con(e.c)}</button>`).join('')}</div>`).join('')}</div></div>`;
+ return`<div class="scroll"><div class="ppl" style="grid-template-columns:110px repeat(5,minmax(0,1fr))"><div></div>${[0,1,2,3,4].map(i=>`<strong>${dt(s+i).toLocaleDateString(C().loc,{weekday:'short',day:'numeric'})}</strong>`).join('')}${R.map(r=>`<strong>${esc(r)}</strong>`+[0,1,2,3,4].map(i=>`<div class="cell" data-r="${esc(r)}" data-d="${s+i}">${E.filter(e=>e.day===s+i&&e.who===r).sort((a,b)=>a.h-b.h).map(e=>`<button class="ev" draggable="true" data-a="open" data-t="event" data-id="${e.id}"><b>${esc(e.title)}</b>${hm(e.h)}, ${con(e.c)}</button>`).join('')}<button class="add" data-a="slot" data-r="${esc(r)}" data-d="${s+i}">+ Add</button></div>`).join('')).join('')}</div></div>`}
 const ls=(a,none)=>a.length?`<div class="list">${a.join('')}</div>`:`<p class="mut">${none}</p>`;
 const WG={
  kpi(){const d=D().deals,o=owed();return`<h2 class="sr">Key figures</h2><div class="kpis">${[['deals',cash(d.filter(x=>!won(x)).reduce((a,x)=>a+val(x),0)),'in open '+W('deal').toLowerCase()],['deals',cash(d.filter(won).reduce((a,x)=>a+val(x),0)),'won'],['invoices',cash(o.reduce((a,v)=>a+v.total,0)),'owed to you'],['orders',D().orders.filter(x=>x.st==='Open').length,W('order').toLowerCase()+' to complete']].filter(k=>mods().includes(k[0])).map(k=>`<button data-a="go" data-id="${k[0]}"><strong>${k[1]}</strong>${k[2]}</button>`).join('')||'This role has no key figures.'}</div>`},
@@ -322,7 +331,7 @@ function main(){const m=$('#main'),b=m.querySelector('.board'),y=m.scrollTop,x=b
 /* ---------- Drawer ---------- */
 const LIST={deal:'deals',contact:'contacts',order:'orders',item:'items',invoice:'invs',event:'events'};
 const fi=(p,l,v,type='text',wide,ex='')=>`<label class="f ${wide?'wide':''}">${l}<input class="in" data-b="${p}" ${type==='number'?'data-k="num" step="any"':type==='date'?'data-k="off"':''} type="${type}" value="${esc(type==='date'&&v!==''&&v!=null?iso(v):v)}" ${ex}></label>`;
-const fs=(p,l,v,o)=>`<label class="f">${l}<select class="in" data-b="${p}"><option value=""></option>${opts(o,v)}</select></label>`;
+const fs=(p,l,v,o)=>`<label class="f">${l}<select class="in" data-b="${p}"><option value=""></option>${opts(v&&!o.includes(v)?[v,...o]:o,v)}</select></label>`;
 const fc=(p,v)=>`<label class="f">${W('contact',0)}<select class="in" data-b="${p}"><option value="">No one</option>${D().contacts.map(c=>`<option value="${c.id}" ${c.id===v?'selected':''}>${esc(c.org||c.name)}</option>`).join('')}</select></label>`;
 const lines=(p,x,edit)=>`<section><h3 style="margin-bottom:8px">${C().w.item[0]==='Product'?'Products':W('item')} ${C().lineTotal?`<span class="mut">total <b data-total>${cash(lsum(x))}</b></span>`:'needed'}</h3>${x.lines.map((l,i)=>edit?`<div class="ln"><select class="in" aria-label="Item" data-b="${p}.lines.${i}.i">${D().items.map(t=>`<option value="${t.id}" ${t.id===l.i?'selected':''}>${esc(t.name)}</option>`).join('')}</select><input class="in" aria-label="Quantity" type="number" min="1" data-k="num" data-b="${p}.lines.${i}.q" value="${l.q}"><button class="ic" aria-label="Remove line" data-a="rmline" data-p="${p}" data-id="${i}">${ic('x')}</button></div>`:`<p>${l.q} × ${esc(by('items',l.i)?.name)}</p>`).join('')}${edit&&D().items.length?`<button class="btn s" data-a="addline" data-p="${p}">Add ${W('item',0).toLowerCase()}</button>`:''}</section>`;
 function drawer(){const e=$('#drawer'),o=u.open,x=o&&by(LIST[o.t],o.id);e.hidden=!x;if(!x){u.open=null;e.innerHTML='';return}
@@ -332,10 +341,10 @@ function drawer(){const e=$('#drawer'),o=u.open,x=o&&by(LIST[o.t],o.id);e.hidden
   <div class="fs">${fi(p+'.title','Name',x.title,'text',1)}${fc(p+'.c',x.c)}${C().lineTotal?'':fi(p+'.value','Value',x.value,'number')}${fs(p+'.owner','Owner',x.owner,C().people)}${fi(p+'.due','Follow-up',x.due,'date')}
   ${C().fields.map(q=>{const a=`${p}.f.${q.id}`,v=x.f[q.id];return q.type==='check'?`<label class="k"><input type="checkbox" data-k="bool" data-b="${a}" ${v?'checked':''}>${esc(q.label)}</label>`:q.type==='select'?fs(a,esc(q.label),v,q.opts):fi(a,esc(q.label),v,q.type)}).join('')}</div>${lines(p,x,true)}
   <section class="log"><h3>Activity</h3><form data-f="note" data-id="${x.id}" style="display:flex;gap:8px;margin:8px 0"><input class="in" id="note" aria-label="Note" placeholder="Add a note"><button class="btn">Add</button></form>${[...x.log].reverse().map(l=>`<p><span>${esc(l.t)}</span><small>${fd(l.d)}</small></p>`).join('')}</section>`;
-  f=x.order?`<button class="btn" data-a="open" data-t="order" data-id="${x.order}">Open ${W('order',0).toLowerCase()}</button>`:`<button class="btn p" data-a="mkorder" data-id="${x.id}">Create ${W('order',0).toLowerCase()}</button>`}
- if(o.t==='contact'){const l=D().deals.filter(d=>d.c===x.id);b=`<div class="fs">${fi(p+'.name','Name',x.name)}${fi(p+'.org','Company',x.org)}${fi(p+'.city','City',x.city)}${fi(p+'.phone','Phone',x.phone,'tel')}${fi(p+'.tag','Group',x.tag)}</div><section><h3>${W('deal')}</h3>${ls(l.map(d=>`<button data-a="open" data-t="deal" data-id="${d.id}"><span><strong>${esc(d.title)}</strong><small>${esc(C().stages.find(s=>s.id===d.stage)?.name)}</small></span><b>${cash(val(d))}</b></button>`),'None yet.')}</section><section><h3>${W('invoice')}</h3>${ls(D().invs.filter(v=>v.c===x.id).map(v=>`<button data-a="open" data-t="invoice" data-id="${v.id}"><span><strong>${esc(v.title)}</strong></span>${vst(v)}<b>${cash(v.total)}</b></button>`),'None yet.')}</section>`}
+  f=!sees('orders')?'':x.order?`<button class="btn" data-a="open" data-t="order" data-id="${x.order}">Open ${W('order',0).toLowerCase()}</button>`:`<button class="btn p" data-a="mkorder" data-id="${x.id}">Create ${W('order',0).toLowerCase()}</button>`}
+ if(o.t==='contact'){const l=D().deals.filter(d=>d.c===x.id);b=`<div class="fs">${fi(p+'.name','Name',x.name)}${fi(p+'.org','Company',x.org)}${fi(p+'.city','City',x.city)}${fi(p+'.phone','Phone',x.phone,'tel')}${fi(p+'.tag','Group',x.tag)}</div>${sees('deals')?`<section><h3>${W('deal')}</h3>${ls(l.map(d=>`<button data-a="open" data-t="deal" data-id="${d.id}"><span><strong>${esc(d.title)}</strong><small>${esc(C().stages.find(s=>s.id===d.stage)?.name)}</small></span><b>${cash(val(d))}</b></button>`),'None yet.')}</section>`:''}${sees('invoices')?`<section><h3>${W('invoice')}</h3>${ls(D().invs.filter(v=>v.c===x.id).map(v=>`<button data-a="open" data-t="invoice" data-id="${v.id}"><span><strong>${esc(v.title)}</strong></span>${vst(v)}<b>${cash(v.total)}</b></button>`),'None yet.')}</section>`:''}`}
  if(o.t==='order'){const ed=x.st==='Open';b=`<div class="steps">${['Open','Fulfilled','Invoiced'].map((s,i,a)=>`<button disabled class="${i<=a.indexOf(x.st)?'on':''}">${s}</button>`).join('')}</div><div class="fs">${fi(p+'.title','Name',x.title,'text',1)}${fc(p+'.c',x.c)}${C().lineTotal?'':fi(p+'.total','Total',x.total,'number',0,ed?'':'disabled')}</div>${lines(p,x,ed)}`;f=step(x)}
- if(o.t==='item'){b=`<p style="font-size:44px;font-weight:700;line-height:1">${qty(x)} <small>in stock${x.inc?`, ${x.inc} arriving`:''}</small></p><div class="fs">${fi(p+'.name','Name',x.name,'text',1)}${fi(p+'.min','Minimum',x.min,'number')}${fi(p+'.price','Price',x.price,'number')}${fi(p+'.sup','Supplier',x.sup,'text',1)}</div><section class="log"><h3>Stock history</h3><form data-f="adj" data-id="${x.id}" style="display:flex;gap:8px;margin:8px 0"><input class="in" id="adj" type="number" aria-label="Adjust quantity by" placeholder="Adjust by, e.g. -2"><button class="btn">Record</button></form>${[...x.moves].reverse().map(m=>`<p><span>${esc(m.w)}<br><small>${fd(m.d)}</small></span><b>${m.q>0?'+':''}${m.q}</b></p>`).join('')}</section>`;f=re(x)}
+ if(o.t==='item'){b=`<p style="font-size:44px;font-weight:700;line-height:1">${qty(x)} <small>in stock${x.inc?`, ${x.inc} arriving`:''}</small></p><div class="fs">${fi(p+'.name','Name',x.name,'text',1)}${fi(p+'.min','Minimum',x.min,'number',0,'min="0"')}${fi(p+'.price','Price',x.price,'number',0,'min="0"')}${fi(p+'.sup','Supplier',x.sup,'text',1)}</div><section class="log"><h3>Stock history</h3><form data-f="adj" data-id="${x.id}" style="display:flex;gap:8px;margin:8px 0"><input class="in" id="adj" type="number" aria-label="Adjust quantity by" placeholder="Adjust by, e.g. -2"><button class="btn">Record</button></form>${[...x.moves].reverse().map(m=>`<p><span>${esc(m.w)}<br><small>${fd(m.d)}</small></span><b>${m.q>0?'+':''}${m.q}</b></p>`).join('')}</section>`;f=re(x)}
  if(o.t==='invoice'){b=`<p style="font-size:44px;font-weight:700;line-height:1.1">${cash(x.total)}</p><div>${vst(x)}</div><div class="fs">${fi(p+'.title','For',x.title,'text',1)}${fc(p+'.c',x.c)}${fi(p+'.due','Due',x.due,'date')}${x.paid?'':fi(p+'.total','Total',x.total,'number')}</div>`;f=x.paid?'':`<button class="btn p" data-a="pay" data-id="${x.id}">Mark paid</button>`}
  if(o.t==='event')b=`<div class="fs">${fi(p+'.title','Name',x.title,'text',1)}${fc(p+'.c',x.c)}${fs(p+'.who','Assigned to',x.who,C().res)}${fi(p+'.day','Date',x.day,'date')}<label class="f">Start<select class="in" data-k="num" data-b="${p}.h">${Array.from({length:40},(_,i)=>7+i/4).map(h=>`<option value="${h}" ${h===x.h?'selected':''}>${hm(h)}</option>`).join('')}</select></label>${fi(p+'.len','Hours',x.len,'number')}</div>`;
  const y=e.children[1]?.scrollTop;
@@ -358,9 +367,12 @@ const PT={
  Home(){const h=C().home,left=Object.keys(WID).filter(k=>!h.some(w=>w.k===k));return`<p>Drag blocks on the home screen, or order them here.</p><div class="rows">${h.map((w,i)=>`<div class="rw"><b style="flex:1">${WID[w.k]}</b><button class="btn s" data-a="size" data-id="${i}">${w.s==='full'?'Full width':'Half width'}</button>${mv('cfg.home',i,h.length)}${rm('rmw',i)}</div>`).join('')}</div>${left.length?grp('Add a block',`<div class="sw" style="--x:0">${left.map(k=>`<span><button style="width:auto;height:auto;border-radius:8px;border-width:1px" class="btn s" data-a="addw" data-id="${k}">${WID[k]}</button></span>`).join('')}</div>`):''}`},
  Fields(){return`<p>Fields on every ${W('deal',0).toLowerCase()}. Tick “Show in lists” to put one on cards and in the table.</p><div class="rows">${C().fields.map((f,i)=>`<div class="rw"><input class="in" aria-label="Field name" data-b="cfg.fields.${i}.label" value="${esc(f.label)}"><select class="in" aria-label="Field type" data-a="ftype" data-ft="${i}">${[['text','Text'],['number','Number'],['select','Choice'],['date','Date'],['check','Yes / no']].map(([k,l])=>`<option value="${k}" ${k===f.type?'selected':''}>${l}</option>`).join('')}</select>${f.type==='select'?`<input class="in" style="flex-basis:100%" aria-label="Choices, separated by commas" data-k="list" data-b="cfg.fields.${i}.opts" value="${esc(f.opts.join(', '))}" placeholder="Choices, separated by commas">`:''}<label class="k"><input type="checkbox" data-k="bool" data-b="cfg.fields.${i}.card" ${f.card?'checked':''}>Show in lists</label>${mv('cfg.fields',i,C().fields.length)}${rm('rmf',i)}</div>`).join('')}</div><button class="btn p" data-a="addf">Add field</button>`},
  Stages(){const s=C().stages;return`<p>The last stage counts as won. Removing a stage moves its records to the one beside it.</p><div class="rows">${s.map((x,i)=>`<div class="rw"><input class="in" aria-label="Stage name" data-b="cfg.stages.${i}.name" value="${esc(x.name)}">${mv('cfg.stages',i,s.length)}${rm('rms',i,s.length<3)}</div>`).join('')}</div><button class="btn p" data-a="adds">Add stage</button>`},
- Words(){return`<p>Use the client's own words. They change everywhere at once.</p>${Object.entries({deal:'Deal',contact:'Contact',order:'Order',item:'Stock item',invoice:'Invoice',event:'Schedule entry'}).map(([k,l])=>`<div class="grp"><b>${l}</b><div class="two"><input class="in" aria-label="${l}, one" data-b="cfg.w.${k}.0" value="${W(k,0)}"><input class="in" aria-label="${l}, menu name" data-b="cfg.w.${k}.1" value="${W(k)}"></div></div>`).join('')}<small>Left: one record. Right: the menu name.</small>`}};
+ Words(){return`<p>Use the client's own words. They change everywhere at once.</p>${Object.entries({deal:'Deal',contact:'Contact',order:'Order',item:'Stock item',invoice:'Invoice',event:'Schedule entry'}).map(([k,l])=>`<div class="grp"><b>${l}</b><div class="two"><input class="in" aria-label="${l}, one" data-b="cfg.w.${k}.0" value="${W(k,0)}"><input class="in" aria-label="${l}, menu name" data-b="cfg.w.${k}.1" value="${W(k)}"></div></div>`).join('')}<small>Left: one record. Right: the menu name.</small>`},
+ Setup(){const c=C(),ta=(p,l,v)=>`<label class="f">${l}<input class="in" data-k="list" data-b="${p}" value="${esc(v.join(', '))}"></label>`;return`${ta('cfg.people','Owners, separated by commas',c.people)}${ta('cfg.res','Schedule columns: people, crews or vans',c.res)}
+ <label class="f">Currency<select class="in" data-b="cfg.cur">${opts(c.cur&&!CUR.includes(c.cur)?[c.cur,...CUR]:CUR,c.cur)}</select></label>
+ ${grp('Date style',seg('cfg.loc',c.loc,[['en-US','Dec 18'],['en-GB','18 Dec (UK)'],['en-IE','18 Dec (EU)']]))}${grp('Totals',seg('cfg.lineTotal',c.lineTotal,[[false,'Typed in'],[true,'From item prices']]))}`}};
 function panel(){const e=$('#panel');e.hidden=!u.cust;$('#stage').classList.toggle('cust',u.cust);if(!u.cust){e.innerHTML='';return}const y=$('#pbody')?.scrollTop;
- e.innerHTML=`<header><h2>Customize</h2><button class="ic" data-a="cust" aria-label="Close customizer">${ic('x')}</button></header><div id="ptabs" role="tablist">${Object.keys(PT).map(t=>`<button role="tab" aria-selected="${t===u.tab}" data-a="tab" data-id="${t}">${t}</button>`).join('')}</div><div id="pbody">${PT[u.tab]()}</div><footer><button class="btn s" data-a="cfg">View setup file</button><button class="btn s" data-a="reset">Reset sample clients</button></footer>`;$('#pbody').scrollTop=y||0}
+ e.innerHTML=`<header><h2>Customize</h2><button class="ic" data-a="cust" aria-label="Close customizer">${ic('x')}</button></header><div id="ptabs" role="tablist">${Object.keys(PT).map(t=>`<button role="tab" aria-selected="${t===u.tab}" data-a="tab" data-id="${t}">${t}</button>`).join('')}</div><div id="pbody">${PT[u.tab]()}</div><footer><button class="btn s" data-a="cfg">View setup file</button>${X&&!dm?'':'<button class="btn s" data-a="reset">Reset sample clients</button>'}</footer>`;$('#pbody').scrollTop=y||0}
 function all(){theme();bar();main();nav();top();drawer();panel()}
 
 /* ---------- Actions ---------- */
@@ -380,9 +392,11 @@ const A={
  set(e){commit(()=>setp(e.p,JSON.parse(e.v)));all()},
  sort(e){u.sort=[e.id,u.sort[0]===e.id?-u.sort[1]:1];main()},
  day(e){u.day=+e.id?u.day+ +e.id:0;main()},stage(e){stage(e.id,e.s)},
- slot(e,el,ev){const h=el.classList.contains('lane')?8+Math.floor((ev.clientY-el.getBoundingClientRect().top)/26)/2:9;add('event',{title:'New '+C().w.event[0].toLowerCase(),who:C().res[e.r],day:+e.d,h,len:1,c:D().contacts[0]?.id||''})},
+ slot(e,el,ev){const h=el.classList.contains('lane')?8+Math.floor((ev.clientY-el.getBoundingClientRect().top)/26)/2:9;add('event',{title:'New '+C().w.event[0].toLowerCase(),who:e.r,day:+e.d,h,len:1,c:D().contacts[0]?.id||''})},
  new(e){const c=D().contacts[0]?.id||'',t=e.id,n='New '+C().w[t][0].toLowerCase();add(t,{deal:()=>({title:n,c,value:0,stage:C().stages[0].id,owner:C().people[0],due:2,f:{},lines:[],log:[{d:0,t:'Created'}]}),contact:()=>({name:n,org:'',city:'',phone:'',tag:'New'}),order:()=>({no:no('orders'),title:n,c,total:0,st:'Open',d:0,lines:[]}),item:()=>({name:n,min:0,price:0,sup:'',inc:0,moves:[]}),invoice:()=>({no:no('invs'),title:n,c,total:0,due:14,paid:false}),event:()=>({title:n,who:C().res[0],day:u.day,h:9,len:1,c})}[t]())},
- del(e){commit(()=>{const l=D()[LIST[e.t]];l.splice(l.findIndex(x=>x.id===e.id),1);if(e.t==='order')D().deals.forEach(d=>{if(d.order===e.id)delete d.order});if(e.t==='item')for(const x of[...D().deals,...D().orders])x.lines=x.lines.filter(l=>l.i!==e.id)});u.open=null;all();toast('Deleted','data-a="undo"','Undo')},
+ del(e){const x=by(LIST[e.t],e.id);if(e.t==='order'&&x.st!=='Open')return toast('This is completed, so it stays in your history.');if(e.t==='invoice'&&x.paid)return toast('This is paid, so it stays in your history.');
+  if(e.t==='item'&&D().orders.some(o=>o.st!=='Open'&&o.lines.some(l=>l.i===e.id)))return toast(x.name+' is on completed '+C().w.order[1].toLowerCase()+', so it cannot be deleted.');
+  commit(()=>{const l=D()[LIST[e.t]];l.splice(l.findIndex(x=>x.id===e.id),1);if(e.t==='order')D().deals.forEach(d=>{if(d.order===e.id)delete d.order});if(e.t==='item')for(const x of[...D().deals,...D().orders])x.lines=x.lines.filter(l=>l.i!==e.id)});u.open=null;all();toast('Deleted','data-a="undo"','Undo')},
  addline(e){commit(()=>getp(e.p).lines.push({i:D().items[0].id,q:1}));main();drawer();bar()},rmline(e){commit(()=>getp(e.p).lines.splice(+e.id,1));main();drawer();bar()},
  mkorder(e){const d=by('deals',e.id),w=C().stages.at(-1);if(d.order)return show('order',d.order);const id='o'+uid();commit(()=>{D().orders.push({id,no:no('orders'),title:d.title,c:d.c,total:val(d),st:'Open',d:0,lines:cp(d.lines)});d.order=id;d.stage=w.id;d.log.push({d:0,t:C().w.order[0]+' created'})});if(mods().includes('orders'))K().page='orders';all();show('order',id);toast(C().w.order[0]+' created from '+d.title)},
  fulfil(e){const o=by('orders',e.id),need={};o.lines.forEach(l=>need[l.i]=(need[l.i]||0)+ +l.q);const short=Object.entries(need).map(([i,q])=>[by('items',i),q]).find(([i,q])=>i&&qty(i)<q);
@@ -397,17 +411,18 @@ const A={
  addf(){commit(()=>C().fields.push({id:'f'+uid(),label:'New field',type:'text',card:true,opts:[]}));all();const l=document.querySelectorAll('[aria-label="Field name"]');l[l.length-1].focus();l[l.length-1].select()},rmf(e){commit(()=>C().fields.splice(+e.id,1));all();toast('Field removed','data-a="undo"','Undo')},
  adds(){commit(()=>C().stages.splice(-1,0,{id:'s'+uid(),name:'New stage',won:false}));all()},
  rms(e){const a=C().stages,i=+e.id;commit(()=>{const to=a[i?i-1:1].id;D().deals.forEach(d=>{if(d.stage===a[i].id)d.stage=to});a.splice(i,1);a.forEach((s,n)=>s.won=n===a.length-1)});all();toast('Stage removed','data-a="undo"','Undo')},
- addrole(){commit(()=>{C().roles.push({n:'New role',hide:[]});K().role=C().roles.length-1});all()},rmrole(e){commit(()=>{C().roles.splice(+e.id,1);K().role=0});all()},
+ addrole(){commit(()=>{C().roles.push({id:'r'+uid(),n:'New role',hide:[]});K().role=C().roles.length-1});all()},rmrole(e){commit(()=>{C().roles.splice(+e.id,1);K().role=0});all()},
  nologo(){commit(()=>delete C().logo);all()},
  reset(){commit(()=>{S=fresh()});u.open=null;all();toast('Sample clients restored','data-a="undo"','Undo')},
  cfg(){const c=cp(C());if(c.logo)c.logo='(image)';modal(`<h2>Setup file for ${esc(C().name)}</h2><p>One shared app reads this file to shape the client's workspace.</p><textarea class="in" id="cfgt" readonly aria-label="Setup file">${esc(JSON.stringify(c,null,2))}</textarea><div class="sw"><span><button type="button" style="width:auto;border-radius:8px;height:44px" class="btn p" data-a="copy">Copy</button></span><span><button type="button" style="width:auto;border-radius:8px;height:44px" class="btn" data-a="shut">Close</button></span></div>`)},
  copy(){const t=$('#cfgt');(navigator.clipboard?.writeText(t.value)||Promise.reject()).then(()=>toast('Copied'),()=>{t.select();toast('Press Ctrl or Cmd + C to copy')})},
  shut(){$('#modal').hidden=true;$('#modal').innerHTML=''},
- newclient(){modal(`<h2>New client</h2><label class="f">Company name<input class="in" id="nn" required maxlength="40" placeholder="For example, Alder Property Care"></label><div class="grp"><b>Start from</b><div class="tpl">${TPL.map((t,i)=>`<label><input type="radio" name="tp" value="${t[0]}" ${i?'':'checked'}><strong>${t[1]}</strong><small>${t[2]}</small></label>`).join('')}</div></div><label class="f" style="justify-items:start">Brand colour<input type="color" id="nc" value="#1f4fd8"></label><div style="display:flex;gap:10px"><button class="btn p">Create workspace</button><button type="button" class="btn" data-a="shut">Cancel</button></div>`,'client');$('#nn').focus()}};
+ newclient(){modal(`<h2>New client</h2><label class="f">Company name<input class="in" id="nn" required maxlength="40" placeholder="For example, Alder Property Care"></label><div class="grp"><b>Start from</b><div class="tpl">${TPL.map((t,i)=>`<label><input type="radio" name="tp" value="${t[0]}" ${i?'':'checked'}><strong>${t[1]}</strong><small>${t[2]}</small></label>`).join('')}</div></div><div class="two"><label class="f" style="justify-items:start">Brand colour<input type="color" id="nc" value="#1f4fd8"></label><label class="f">Currency<select class="in" id="nu"><option value="">From the template</option>${opts(CUR)}</select></label></div>${X&&!dm?'<label class="k"><input type="checkbox" id="ns">Fill it with sample records</label>':''}<div style="display:flex;gap:10px"><button class="btn p">Create workspace</button><button type="button" class="btn" data-a="shut">Cancel</button></div>`,'client');$('#nn').focus()}};
 function modal(h,f='x'){const m=$('#modal');m.innerHTML=`<form data-f="${f}" role="dialog" aria-modal="true">${h}</form>`;m.hidden=false}
-const F={x(){},client(){const t=$('[name=tp]:checked').value,k=SEED[t==='min'?'nor':t](),c=k.cfg,n=$('#nn').value.trim();if(!n)return;c.name=n;c.th.ac=$('#nc').value;
-  if(t==='min'){c.kind='Simple CRM';c.lineTotal=false;c.w={deal:['Deal','Pipeline'],contact:['Contact','Contacts'],order:['Order','Orders'],item:['Item','Items'],invoice:['Invoice','Invoices'],event:['Meeting','Meetings']};c.th={ac:c.th.ac,nav:'side',fill:'light',font:'Figtree',r:8,den:'regular'};c.dealView='board';c.fields=[];c.stages=st('New','Talking','Proposal','Won');c.roles=[{n:'Admin',hide:['orders','stock','invoices','schedule']}];c.home=[{k:'kpi',s:'full'},{k:'stages',s:'half'},{k:'next',s:'half'}];c.mods=MODS;k.data.deals.forEach((d,i)=>{d.value=1200+i*850;d.stage='s'+i%4;d.f={}})}
-  const id='k'+uid();commit(()=>{S.cl[id]=k;S.cur=id});A.shut();u.open=null;u.cust=true;u.tab='Look';all();toast(n+' is ready to customize')},
+function made(){const t=$('[name=tp]:checked').value,k=SEED[t==='min'?'nor':t](),c=k.cfg,n=$('#nn').value.trim();if(!n)return;c.name=n;c.th.ac=$('#nc').value;if($('#nu').value)c.cur=$('#nu').value;
+  if(t==='min'){c.kind='Simple CRM';c.lineTotal=false;c.w={deal:['Deal','Pipeline'],contact:['Contact','Contacts'],order:['Order','Orders'],item:['Item','Items'],invoice:['Invoice','Invoices'],event:['Meeting','Meetings']};c.th={ac:c.th.ac,nav:'side',fill:'light',font:'Figtree',r:8,den:'regular'};c.dealView='board';c.fields=[];c.stages=st('New','Talking','Proposal','Won');c.roles=[{id:'r0',n:'Admin',hide:['orders','stock','invoices','schedule']}];c.home=[{k:'kpi',s:'full'},{k:'stages',s:'half'},{k:'next',s:'half'}];c.mods=MODS;k.data.deals.forEach((d,i)=>{d.value=1200+i*850;d.stage='s'+i%4;d.f={}})}
+  return k}
+const F={x(){},client(){const k=made();if(!k)return;const id='k'+uid();commit(()=>{S.cl[id]=k;S.cur=id});A.shut();u.open=null;u.cust=true;u.tab='Look';all();toast(k.cfg.name+' is ready to customize')},
  note(id){const v=$('#note').value.trim();if(!v)return;commit(()=>by('deals',id).log.push({d:0,t:v}));drawer();bar();$('#note').focus()},
  adj(id){const v=+$('#adj').value;if(!v)return;commit(()=>by('items',id).moves.push({d:0,q:v,w:'Manual count'}));all()}};
 
@@ -448,7 +463,7 @@ Object.assign(A,{
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!e.target.closest('#find')&&$('#hits'))$('#hits').innerHTML='';if(!b||b.disabled||b.tagName==='SELECT')return;if(b.closest('#toast'))$('#toast').innerHTML='';A[b.dataset.a](b.dataset,b,e);if(b.closest('#hits')){$('#hits').innerHTML='';$('#q').value=''}});
 document.addEventListener('submit',e=>{e.preventDefault();F[e.target.dataset.f]?.(e.target.dataset.id)});
 document.addEventListener('keydown',e=>{if(dm){if(e.key==='Escape')A.dexit();else if(e.key==='ArrowRight')A.dnext();else if(e.key==='ArrowLeft')A.dback();return}
- if(e.key==='Escape'){if(!$('#modal').hidden)A.shut();else if($('#hits').innerHTML)$('#hits').innerHTML='';else if(u.open)A.close()}
+ if(e.key==='Escape'){if(!$('#modal').hidden)A.shut();else if($('#hits')?.innerHTML)$('#hits').innerHTML='';else if(u.open)A.close()}
  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.card')){e.preventDefault();show('deal',e.target.dataset.id)}
  if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();$('#q').focus()}
  if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!e.target.matches('input,textarea')){e.preventDefault();A.undo()}});
@@ -458,9 +473,10 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(t.id==='own'){u.own=t.value;return main()}
  if(t.id==='logo'){const f=t.files[0];if(!f)return;const i=new Image,url=URL.createObjectURL(f);i.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,128/Math.max(i.width,i.height));c.width=Math.max(1,i.width*s);c.height=Math.max(1,i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(url);commit(()=>C().logo=c.toDataURL('image/png'));all()};i.onerror=()=>toast('That image could not be opened. Try a PNG or JPEG.');i.src=url;return}
  if(d.mod){commit(()=>{const r=C().roles[K().role];r.hide=t.checked?r.hide.filter(m=>m!==d.mod):[...r.hide,d.mod]});return all()}
- if(d.ft){const f=C().fields[d.ft];commit(()=>{f.type=t.value;if(f.type==='select'&&!f.opts.length)f.opts=['Option 1','Option 2'];D().deals.forEach(x=>{const v=x.f[f.id];if(f.type==='number'||f.type==='date'){if(typeof v!=='number')delete x.f[f.id]}else if(f.type==='check')x.f[f.id]=!!v;else if(f.type==='select'){if(!f.opts.includes(v))delete x.f[f.id]}})});return all()}
- if(!d.b)return;if((d.k==='num'||d.k==='off')&&t.value==='')return;
- let v=d.k==='bool'?t.checked:d.k==='num'?+t.value:d.k==='off'?off(t.value):d.k==='list'?t.value.split(',').map(s=>s.trim()).filter(Boolean):t.value;
+ if(d.ft){const f=C().fields[d.ft];commit(()=>{f.type=t.value;if(f.type==='select'&&!f.opts.length)f.opts=['Option 1','Option 2'];D().deals.forEach(x=>{const v=x.f[f.id];if(f.type==='number'||f.type==='date')delete x.f[f.id];else if(f.type==='check')x.f[f.id]=!!v;else if(f.type==='select'){if(!f.opts.includes(v))delete x.f[f.id]}})});return all()}
+ if(!d.b)return;if((d.k==='num'||d.k==='off')&&t.value==='')return;if(d.k==='off'&&!/^(19|20|21)\d\d-/.test(t.value))return;if(d.k==='num'&&t.min!==''&&+t.value<+t.min)return;
+ let v=d.k==='bool'?t.checked:d.k==='num'?+t.value:d.k==='off'?off(t.value):d.k==='list'?[...new Set(t.value.split(',').map(s=>s.trim()).filter(Boolean))]:t.value;
+ if(/cfg\.(people|res)$/.test(d.b)&&!v.length)return;
  if(/\.len$/.test(d.b))v=clamp(v,.25,12);
  commit(()=>setp(d.b,v),S.cur+d.b);theme();bar();nav();main();
  if(t.closest('#panel')){top();drawer()}else{const x=u.open&&by(LIST[u.open.t],u.open.id),m=$('[data-total]');if(x?.lines&&m)m.textContent=cash(lsum(x))}});
@@ -472,10 +488,12 @@ document.addEventListener('dragend',()=>{clr();drag=null});
 document.addEventListener('drop',e=>{const z=zone(e);if(!z)return;e.preventDefault();clr();const g=drag;drag=null;
  if(g.w!=null){commit(()=>{const[a]=C().home.splice(g.w,1);C().home.splice(+z.dataset.w,0,a)});return all()}
  if(g.t==='deal')return stage(g.id,z.dataset.drop);
- const v=by('events',g.id);commit(()=>{v.who=C().res[z.dataset.r];v.day=+z.dataset.d;if(z.matches('.lane'))v.h=clamp(8+Math.round((e.clientY-g.y-z.getBoundingClientRect().top)/13)/4,8,17.5)});all()});
+ const v=by('events',g.id);commit(()=>{v.who=z.dataset.r;v.day=+z.dataset.d;if(z.matches('.lane'))v.h=clamp(8+Math.round((e.clientY-g.y-z.getBoundingClientRect().top)/13)/4,8,17.5)});all()});
 
-function start(d){try{S=d?.S||JSON.parse(localStorage.getItem(KEY))}catch{}if(!S?.cl?.[S.cur])S=fresh();if(d?.u)u=d.u;all();if(location.hash==='#demo')A.demo()}
-addEventListener('hashchange',()=>{if(location.hash==='#demo')A.demo()});
-const hot=window.claude?.hot;hot?.snapshot?.(()=>dm?JSON.parse(dm.keep):({S,u}));hot?.ready?hot.ready(start):start(hot?.data);
+function start(d){if(X)return X.boot({A,F,PT,all,bar,nav,main,top,drawer,panel,toast,modal,show,esc,uid,by,iso,off,opts,made,ini,K,C,D,sees,typing:()=>!!document.activeElement?.closest('#drawer,#panel,#modal')&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName),
+  get S(){return S},set S(v){S=v},get u(){return u},get dm(){return dm},clearHist(){hist=[];lastKey=null},newDay(){base=new Date()},get base(){return base}});
+ try{S=d?.S||JSON.parse(localStorage.getItem(KEY))}catch{}if(!S?.cl?.[S.cur])S=fresh();if(d?.u)u=d.u;all();if(location.hash==='#demo')A.demo()}
+addEventListener('hashchange',()=>{if(location.hash==='#demo'&&(!X||X.ready))A.demo()});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>dm?JSON.parse(dm.keep):({S,u}));hot?.ready&&!X?hot.ready(start):start(hot?.data);
 }
 </script></body></html>
