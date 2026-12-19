@@ -72,6 +72,16 @@ test('repeated wrong passwords are blocked, also when sent at once', async () =>
   assert.equal(rs.filter(r => r.status === 401).length, 10); assert.equal(rs.filter(r => r.status === 429).length, 4);
 });
 
+test('behind one proxy, a visitor cannot fake their address, and cookies need https', async () => {
+  const a = await buildApp({ db, appUrl: 'https://crm.example.com', setupToken: 'x', proxies: 1 });
+  const go = (email: string, fake: number, password = 'x', real = '203.0.113.9') => a.inject({ method: 'POST', url: '/api/login', headers: { 'x-crm': '1', 'x-forwarded-for': `10.0.0.${fake}, ${real}` }, payload: { email, password } });
+  const good = (await go('owner@example.com', 1, PW)).cookies[0] as any; assert.equal(good.name, '__Host-crm'); assert.equal(good.secure, true);
+  const rs = await Promise.all(Array.from({ length: 12 }, (_, i) => go('proxied@example.com', i)));
+  assert.equal(rs.filter(r => r.statusCode === 429).length, 2);
+  assert.equal((await go('proxied@example.com', 1, 'x', '203.0.113.10')).statusCode, 401);   // another visitor is not blocked
+  await a.close();
+});
+
 test('requests from other sites and unknown script sources are refused', async () => {
   assert.equal((await owner.call('POST', 'logout', {}, {})).status, 403);
   const r = await app.inject('/');

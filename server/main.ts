@@ -7,9 +7,11 @@ import { buildApp } from './app.ts';
 const env = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(env)) process.loadEnvFile(env);
 const port = Number(process.env.PORT || 3000), host = process.env.HOST || '127.0.0.1';
-const appUrl = (process.env.APP_URL || `http://localhost:${port}`).replace(/\/$/, ''), setupToken = token();
+const appUrl = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`).replace(/\/$/, ''), setupToken = token();
+// A hosted server's own disk is usually wiped on every deploy, so never fall back to it there.
+if (process.env.RENDER && !process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
 const db = await openDb({ url: process.env.DATABASE_URL || undefined, dir: fileURLToPath(new URL('../data/db', import.meta.url)) });
-const app = await buildApp({ db, appUrl, setupToken, trustProxy: process.env.TRUST_PROXY === '1', log: true });
+const app = await buildApp({ db, appUrl, setupToken, proxies: Number(process.env.TRUST_PROXY) || 0, log: true });
 await app.listen({ port, host });
 console.log(`Running at ${appUrl} (${process.env.DATABASE_URL ? 'PostgreSQL' : 'built-in database in ./data'})`);
 if (await needsSetup(db)) console.log(`\nFirst start. Create the owner account here:\n${appUrl}/#setup=${setupToken}\n`);

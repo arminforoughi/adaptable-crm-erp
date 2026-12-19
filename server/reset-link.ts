@@ -9,6 +9,6 @@ if (existsSync(env)) process.loadEnvFile(env);
 const email = (process.argv[2] || '').trim().toLowerCase();
 const db = await openDb({ url: process.env.DATABASE_URL || undefined, dir: fileURLToPath(new URL('../data/db', import.meta.url)) });
 const [u] = await db.q('select email from users where email = $1', [email]);
-if (u) console.log(`Works once, for one day:\n${(process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '')}/#link=${await newLink(db.q, { kind: 'reset', email })}`);
+if (u) console.log(`Works once, for one day:\n${(process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000').replace(/\/$/, '')}/#link=${await newLink(db.q, { kind: 'reset', email })}`);
 else { console.error('No account uses that email.'); process.exitCode = 1; }
 await db.close();

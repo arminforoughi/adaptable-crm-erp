@@ -8,11 +8,11 @@ import { Fail, Limiter, SESSION_DAYS, checkPassword, findLink, hashPassword, nee
 import { Cfg, Import, Sync, day, email, id, password } from './schema.ts';
 import * as ws from './workspace.ts';
 
-export interface Options { db: Db; appUrl: string; setupToken: string; trustProxy?: boolean; log?: boolean; }
+export interface Options { db: Db; appUrl: string; setupToken: string; proxies?: number; log?: boolean; }
 const ROOT = new URL('../', import.meta.url);
 
-export async function buildApp({ db, appUrl, setupToken, trustProxy = false, log = false }: Options) {
-  const app = Fastify({ logger: log ? { level: 'warn' } : false, trustProxy, bodyLimit: 4 * 1024 * 1024 });
+export async function buildApp({ db, appUrl, setupToken, proxies = 0, log = false }: Options) {
+  const app = Fastify({ logger: log ? { level: 'warn' } : false, trustProxy: (_address, hop) => hop < proxies, bodyLimit: 4 * 1024 * 1024 });
   const secure = appUrl.startsWith('https://'), NAME = secure ? '__Host-crm' : 'crm', lim = new Limiter();
   await app.register(cookie);
   app.removeContentTypeParser('text/plain');
