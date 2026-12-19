@@ -1,31 +1,61 @@
 # Adaptable CRM and ERP
 
-A clickable prototype of one CRM/ERP that reshapes itself for each client: branding, menu, roles, fields, sales stages, wording and home screen. All companies, people and figures are sample data.
+One CRM/ERP that reshapes itself for each client: branding, menu, roles, fields, sales stages, wording and home screen. It has sign-in, a PostgreSQL database and permissions enforced on the server.
 
 ## Run it
 
-Open `index.html` in a browser. There is nothing to install or build. Fonts load from Google Fonts, so the first load needs a connection.
+You need Node 22.18 or newer.
 
-- **Play demo** in the top bar runs a guided walkthrough. Adding `#demo` to the address starts it on load.
-- **Customize** changes the current client's workspace live.
-- **+ New client** creates a workspace from a template.
+```bash
+npm install
+npm start
+```
 
-`crm-demo.mp4` is a two-minute narrated video of the walkthrough. The voice is synthetic (Kokoro).
+The first start prints a one-time setup link. Open it to create the owner account, then create a workspace for your first client, empty or with sample records.
+
+Without any settings, data is kept in a built-in database in `data/`, which suits trying it out and allows one server process. For real use, copy `.env.example` to `.env` and set `DATABASE_URL` to a PostgreSQL database and `APP_URL` to your https address. Tables are created on start.
+
+`/demo` serves the standalone prototype with sample data and no sign-in. You can also open `index.html` directly. `crm-demo.mp4` is a narrated walkthrough of that prototype (synthetic voice, Kokoro).
+
+## Who can do what
+
+| Person | Access |
+|---|---|
+| Owner | Creates, opens and archives every workspace; makes password reset links |
+| Administrator | Everything inside one workspace, including Customize and Team |
+| Member | Only the modules their role shows. The server does not send the rest, apart from the names that visible records refer to |
+
+People join through a link made under Customize, Team. The app does not send email, so you pass the link on yourself. If the owner is locked out, run `npm run reset-link -- you@example.com` (stop the server first when using the built-in database).
 
 ## How it is built
 
-Everything is in `index.html`, in plain HTML, CSS and JavaScript.
-
-| Part | What it holds |
+| Part | What it does |
 |---|---|
-| `SEED` | The three sample clients, each a setup (`cfg`) plus mock data |
-| `V`, `WG` | Screens and home blocks |
-| `PT` | The Customize panel |
-| `A` | Actions, such as creating an order or invoice |
-| `DEMO` | The guided walkthrough's steps |
+| `index.html` | The whole interface, plus the sample clients and guided demo |
+| `web/live.js` | Sign-in, saving and the team screen, added only when the server runs the page |
+| `server/app.ts` | Web addresses, sessions, security headers |
+| `server/workspace.ts` | Permissions, saving, and the order, stock and invoice rules |
+| `server/schema.ts` | What input is accepted |
+| `migrations/` | Database tables |
 
-Each client is a setup object read by the same shared code. **View setup file** in Customize shows it.
+- Edits are sent field by field. If two people change the same field, the last one wins.
+- Creating, completing and invoicing orders, payments, and stock movements run on the server, one at a time per workspace. Stock is a history of movements, never a number that is overwritten.
+- Other people's changes appear within about 15 seconds.
+
+## Checks
+
+```bash
+npm run check
+npm test
+```
+
+Tests use an in-memory database. Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run them there.
 
 ## Not built yet
 
-There is no login, server or shared database. Changes are saved only in the viewer's browser, and roles only hide menus, so they are not a security control.
+- Accounting, tax, payroll, and printable or emailed invoices
+- Email sending and two-step sign-in
+- Moving existing data in from another system
+- Loading records in pages: a workspace is loaded whole, which suits thousands of records, not hundreds of thousands
+- Backups: set these up on your PostgreSQL host
+- Sign-in attempt limits are kept in memory, so run one server process
