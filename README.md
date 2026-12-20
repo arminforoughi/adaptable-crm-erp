@@ -15,6 +15,12 @@ The first start prints a one-time setup link. Open it to create the owner accoun
 
 Without any settings, data is kept in a built-in database in `data/`, which suits trying it out and allows one server process. For real use, copy `.env.example` to `.env` and set `DATABASE_URL` to a PostgreSQL database and `APP_URL` to your https address. Tables are created on start.
 
+### Host it on Render
+
+`render.yaml` describes an always-on web service and a private PostgreSQL database, about $13 a month in December 2026 plus storage. In Render, choose New, Blueprint, and pick this repository. When it is live, open the service's logs for the setup link.
+
+Paid databases there can be restored to any moment in the past 3 days on the free Hobby workspace, so export a copy regularly if you need more.
+
 `/demo` serves the standalone prototype with sample data and no sign-in. You can also open `index.html` directly. `crm-demo.mp4` is a narrated walkthrough of that prototype (synthetic voice, Kokoro).
 
 ## Who can do what
