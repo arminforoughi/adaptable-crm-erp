@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tellbase · App studio</title>
+    <link rel="icon" href="/tellbase-icon.svg" type="image/svg+xml" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #162c3a;
+        --muted: #546773;
+        --line: #dce3e6;
+        --accent: #1a4156;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        color: var(--ink);
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      body {
+        background: #f5f7f8;
+      }
+      body.home {
+        --ink: #182822;
+        --accent: #192c24;
+        background: #e0eaf0;
+      }
+      .home::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        background: url('/hills.jpg') center bottom/cover no-repeat;
+      }
+      .home header {
+        padding: 24px 3.5vw;
+      }
+      .home button {
+        border-radius: 999px;
+      }
+      .home .actions {
+        gap: 4px;
+      }
+      .home .actions button {
+        padding: 10px 18px;
+      }
+      .home .composer {
+        padding: 15px;
+        background: #fffffff2;
+        border-radius: 25px;
+        box-shadow:
+          0 16px 50px #283b3515,
+          0 2px 5px #2436470c;
+      }
+      .home textarea {
+        padding: 7px 9px;
+        resize: none;
+        min-height: 80px;
+        line-height: 1.5;
+        font-size: 17px;
+      }
+      .home textarea::placeholder {
+        color: #69736f;
+      }
+      .home .composer:focus-within {
+        outline: 2px solid #ffffffaa;
+        outline-offset: 3px;
+      }
+      .home .composer .primary {
+        padding: 11px 20px;
+      }
+      #ideas {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-weight: 500;
+        color: #4f5d56;
+        padding: 10px;
+      }
+      .error:empty {
+        display: none;
+      }
+      .menu {
+        display: grid;
+        gap: 5px;
+        margin-top: 14px;
+      }
+      .menu a,
+      .menu button {
+        display: block;
+        text-align: left;
+        padding: 12px;
+        background: #f4f6f4;
+        border-radius: 12px;
+        overflow-wrap: anywhere;
+      }
+      .menu hr {
+        width: 100%;
+        border: 0;
+        border-top: 1px solid #e3e7e5;
+      }
+      button,
+      a,
+      input,
+      textarea,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      a {
+        text-decoration: none;
+      }
+      button,
+      a {
+        cursor: pointer;
+        font-weight: 550;
+        font-size: 14px;
+      }
+      button,
+      a.pill {
+        border: none;
+        background: transparent;
+        padding: 10px 16px;
+        border-radius: 12px;
+      }
+      button:hover,
+      a:hover {
+        filter: brightness(0.93);
+        background-color: #dce8ee80;
+      }
+      .primary,
+      a.primary {
+        background: var(--accent);
+        color: var(--on, white);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      header,
+      .row,
+      .brand,
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      header {
+        padding: 20px 4vw;
+        justify-content: space-between;
+      }
+      .brand {
+        font-size: 23px;
+        letter-spacing: -1px;
+        font-weight: 700;
+        gap: 9px;
+      }
+      .brand svg {
+        width: 29px;
+      }
+      .actions {
+        gap: 20px;
+      }
+      .hero {
+        margin: clamp(45px, calc(42svh - 205px), 320px) auto 0;
+        width: min(680px, 91%);
+        text-align: center;
+      }
+      h1 {
+        font:
+          normal clamp(38px, 5vw, 66px)/1.12 Georgia,
+          serif;
+        letter-spacing: -0.052em;
+        text-wrap: balance;
+        margin-bottom: 32px;
+      }
+      h1 em {
+        font-weight: 400;
+      }
+      .composer {
+        padding: 18px;
+        background: #ffffffed;
+        border: 1px solid white;
+        box-shadow:
+          0 16px 50px #34577716,
+          0 0 0 5px #ffffff55,
+          0 2px 5px #24364712;
+        border-radius: 24px;
+        text-align: left;
+      }
+      .composer:focus-within {
+        outline: 2px solid #789eb8;
+      }
+      textarea {
+        resize: vertical;
+        border: 0;
+        background: none;
+        width: 100%;
+        font-size: 17px;
+        min-height: 78px;
+        outline: none;
+        padding: 4px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      small,
+      .quiet {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .soft {
+        background: #ffffffab;
+        border: 1px solid #263f5026;
+        border-radius: 24px;
+        font-size: 13px;
+        padding: 8px 14px;
+      }
+      .soft:hover {
+        background: white;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+        gap: 14px;
+        margin-top: 18px;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 18px;
+        background: white;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      #inline,.account {margin:16px auto;padding:22px;border-radius:18px;text-align:left;background:#fffc;overflow-wrap:anywhere}
+      .account {width:min(460px,92%);margin:12vh auto;background:#fffffff2;padding:32px;display:grid;gap:18px;box-shadow:0 12px 40px #23392a10}
+      .account h1{font-size:42px;margin:0}
+      .account p{color:#496156}
+      .account .primary{width:100%}
+      .account .row .primary{width:auto}
+      .content:has(>#inline)>:not(#inline){display:none}
+      .content #inline{max-width:610px;margin:0;padding:4px}
+      #delete-check{padding:14px 0}
+      summary{cursor:pointer;color:#48614f}
+      #update-status{font-size:14px;color:#306947}
+      .shell aside{overflow-wrap:anywhere}
+      .shell aside .composer{border:1px solid var(--line);box-shadow:none}
+      .shell aside .composer button{width:100%}
+      .shell aside textarea{min-height:115px}
+      @media(max-width:600px){header .row {gap:0}header .pill{padding:8px 10px}}
+      label {
+        display: block;
+        font-weight: 550;
+        font-size: 14px;
+        margin: 16px 0;
+      }
+      input,
+      select {
+        display: block;
+        padding: 10px;
+        border: 1px solid #cad6db;
+        border-radius: 10px;
+        width: 100%;
+        margin-top: 5px;
+        background: white;
+      }
+      .error {
+        color: #a23125;
+        margin: 10px 0;
+        font-size: 14px;
+      }
+      .shell {
+        display: grid;
+        grid-template-columns: 310px minmax(0, 1fr);
+        padding: 0 2vw 20px;
+        gap: 20px;
+      }
+      aside {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        padding: 12px;
+        min-width: 0;
+      }
+      .log {
+        flex: 1;
+        max-height: 53vh;
+        overflow: auto;
+      }
+      .log p {
+        padding: 14px;
+        background: #e5ecf1;
+        border-radius: 15px;
+        margin: 6px 0 20px;
+        overflow-wrap: anywhere;
+      }
+      aside .composer {
+        border-radius: 16px;
+        padding: 12px;
+      }
+      aside textarea {
+        font-size: 15px;
+      }
+      .preview {
+        background: white;
+        border-radius: 19px;
+        min-height: calc(100vh - 110px);
+        border: 1px solid var(--line);
+        overflow: hidden;
+      }
+      .side {
+        display: grid;
+        grid-template-columns: 190px minmax(0, 1fr);
+      }
+      nav {
+        background: #f8fafb;
+        padding: 18px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        overflow-wrap: anywhere;
+      }
+      .side nav {
+        display: block;
+        border-right: 1px solid var(--line);
+      }
+      nav h3 {
+        padding: 12px;
+      }
+      .side nav button {
+        display: block;
+        width: 100%;
+        text-align: left;
+        margin: 6px 0;
+      }
+      nav button {
+        overflow-wrap: anywhere;
+      }
+      .content {
+        padding: clamp(14px, 3vw, 46px);
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .content input {
+        max-width: 310px;
+        margin: 20px 0;
+      }
+      .scroll {
+        overflow: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+        text-align: left;
+      }
+      th,
+      td {
+        padding: 14px;
+        border-bottom: 1px solid var(--line);
+        min-width: 120px;
+        max-width: 340px;
+        overflow-wrap: anywhere;
+      }
+      th {
+        background: #f6f8fa;
+        color: var(--muted);
+        font-weight: 550;
+      }
+      .empty {
+        padding: 70px 12px;
+        text-align: center;
+        border: 1px dashed #c8d6df;
+        border-radius: 16px;
+        color: var(--muted);
+      }
+      .empty h3 {
+        margin-bottom: 8px;
+        color: var(--ink);
+      }
+      .danger {
+        color: #b03221;
+      }
+      @media (max-width: 900px) {
+        .shell,
+        .side {
+          display: block;
+        }
+        .side nav {
+          display: flex;
+        }
+        .side nav button {
+          width: auto;
+        }
+        .log {
+          max-height: 125px;
+        }
+        aside {
+          margin-bottom: 15px;
+        }
+
+        .actions {
+          gap: 10px;
+        }
+        header {
+          padding: 14px;
+        }
+
+        .composer {
+          padding: 13px;
+        }
+        .preview {
+          min-height: 60vh;
+        }
+      }
+      @media (max-width: 580px) {
+        .home header {
+          padding: 18px 4vw;
+        }
+        .home .brand {
+          font-size: 19px;
+          gap: 5px;
+        }
+        .home .brand svg {
+          width: 23px;
+        }
+        .home .actions button {
+          font-size: 13px;
+          padding: 9px 11px;
+        }
+        .home .composer {
+          padding: 11px;
+        }
+        .home textarea {
+          font-size: 16px;
+        }
+        h1 {
+          font-size: clamp(30px, 9vw, 46px);
+          margin-bottom: 24px;
+        }
+        .home::before {
+          background-position: 12% bottom;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script src="/builder.js"></script>
+  </body>
+</html>

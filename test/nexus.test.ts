@@ -73,3 +73,34 @@ test('only administrators may use it, unless the public demo is on', async () =>
   says(...Array.from({ length: 12 }, spec)); const codes = []; for (let i = 0; i < 10; i++) codes.push((await post(open, 'describe', { text: 'dog groomer' })).statusCode);
   assert.deepEqual(codes, [...Array(8).fill(200), 429, 429]); await on.close(); await open.close();
 });
+
+test('builder generates a design, sends only schema for edits and protects populated fields on undo', async () => {
+  const store=await openDb({});
+  const app=await buildApp({db:store,appUrl:'http://localhost',setupToken:'t',nexus:nx()});
+  try {
+    let cookie='';
+    const post=(path:string,payload:object)=>app.inject({method:'POST',url:'/api/'+path,headers:{'x-crm':'1',cookie},payload});
+    const setup=await post('setup',{name:'Owner',email:'owner@example.org',token:'t',password:'correct horse battery'});
+    cookie='crm='+setup.cookies[0].value;
+    const field={key:'name',label:'Name',type:'text',required:true};
+    const spec={name:'Fleet',accent:'#225599',layout:'top',entities:[{key:'cars',label:'Cars',view:'cards',fields:[field]}]};
+    says({...spec,entities:[]},spec);
+    const result=await post('apps',{prompt:'Manage my fleet'});
+    assert.equal(result.statusCode,200,result.body);
+    assert.equal(result.json().by.tries,2);
+    const url='apps/'+result.json().id;
+    const save={action:'save',revision:1,entity:'cars',cells:{name:'Private VIN'}};
+    assert.equal((await post(url+'/records',save)).statusCode,200);
+    const edit={pages:[{key:'cars',add:[{key:'km',label:'Distance',type:'number'}]}]};
+    says(edit,edit);
+    assert.equal((await post(url+'/edit',{revision:2,prompt:'Add distance'})).statusCode,200);
+    assert.doesNotMatch(JSON.stringify(seen),/Private VIN/);
+    assert.equal((await post(url+'/undo',{revision:3})).statusCode,200);
+    assert.equal((await post(url+'/edit',{revision:4,prompt:'Add distance'})).statusCode,200);
+    assert.equal((await post(url+'/records',{...save,revision:5,cells:{name:'Car B',km:0}})).statusCode,200);
+    assert.equal((await post(url+'/undo',{revision:6})).statusCode,400);
+    const loaded=(await app.inject({url:'/api/'+url,headers:{cookie}})).json();
+    assert.equal(loaded.rows.length,2);
+    assert.equal(loaded.spec.entities[0].fields[1].key,'km');
+  } finally {await app.close();await store.close()}
+});

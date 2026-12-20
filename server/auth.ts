@@ -21,7 +21,7 @@ export async function checkPassword(pw: string, stored: string) {
   const want = Buffer.from(key, 'base64');
   return timingSafeEqual(want, await derive(pw, Buffer.from(salt, 'base64'), +n, +r, +p));
 }
-const decoy = hashPassword(token());   // checked when the email is unknown, so both cases take the same time
+let decoy: Promise<string> | undefined;   // checked when the email is unknown, so both cases take the same time
 
 /** Counts failures per key in memory; enough for one server process. */
 export class Limiter {
@@ -46,7 +46,7 @@ export async function verifyLogin(q: Q, lim: Limiter, ip: string, email: string,
   lim.check(a, 10); lim.check(b, 50); lim.check(c, 100);
   lim.fail(a); lim.fail(b); lim.fail(c);
   const [u] = await q('select * from users where email = $1', [email]);
-  const ok = await checkPassword(pw, u ? u.password_hash : await decoy);
+  const ok = await checkPassword(pw, u?.password_hash.startsWith('scrypt$') ? u.password_hash : await (decoy ??= hashPassword(token())));
   if (!u || !ok) throw new Fail(401, 'That email and password do not match.');
   lim.clear(a);
   return u;

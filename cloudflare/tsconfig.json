@@ -1,0 +1,1 @@
+{"compilerOptions":{"allowImportingTsExtensions":true,"resolveJsonModule":true,"strict":true,"skipLibCheck":true,"types":["@cloudflare/workers-types","node"],"module":"ESNext","moduleResolution":"Bundler","target":"ES2023","lib":["ES2023"],"noEmit":true},"include":["*.ts"]}

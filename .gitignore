@@ -1,3 +1,9 @@
 node_modules/
 data/
 .env
+
+.wrangler/
+.dev.vars*
+.env.*
+!.env.example
+cloudflare/assets.json

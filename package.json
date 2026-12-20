@@ -10,20 +10,27 @@
     "start": "node server/main.ts",
     "dev": "node --watch server/main.ts",
     "reset-link": "node server/reset-link.ts",
-    "check": "tsc --noEmit",
+    "check": "node scripts/bundle-assets.mjs && tsc --noEmit && tsc -p cloudflare",
     "test": "node --test test/*.test.ts",
-    "eval": "node scripts/eval.ts"
+    "eval": "node scripts/eval.ts",
+    "deploy": "wrangler deploy",
+    "deploy:check": "wrangler deploy --dry-run"
   },
   "dependencies": {
+    "@cloudflare/containers": "^0.3.7",
     "@electric-sql/pglite": "^0.6.3",
     "@fastify/cookie": "^11.1.6",
+    "@workos-inc/node": "^12.6.0",
+    "cookie": "^2.0.2",
     "fastify": "^5.12.10",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "wrangler": "^4.176.0"
   }
 }
