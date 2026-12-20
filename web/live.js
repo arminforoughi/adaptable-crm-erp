@@ -228,15 +228,21 @@ function wire() {
   on('A', 'receive', async e => { if (await act('receive', e.id)) say('Received into stock'); });
   on('F', 'adj', async id => { const qty = +$('#adj').value; if (qty && await act('adjust', id, { qty })) c.all(); });
   on('F', 'note', async id => { const text = $('#note').value.trim(); if (text && await act('note', id, { text })) { c.all(); $('#note')?.focus(); } });
-  on('F', 'client', async () => {
-    const b = $('#modal .btn.p'), sample = $('#ns').checked, k = c.made(); if (!k) return;
-    b.disabled = true; c.newDay();
-    if (!sample) { k.data = Object.fromEntries(TYPES.map(t => [t, []])); Object.assign(k.cfg, { sample: false, people: [me.user.name], res: ['Team 1'] }); }
+  /** Saves a new workspace, given in the page's format, and opens it. */
+  X.create = async k => {
+    c.newDay();
     const data = Object.fromEntries(TYPES.map(t => [t, k.data[t].map(r => ({
       id: r.id, ...outgoing(t, r, k.cfg),
       ...(t === 'items' && { moves: r.moves.map(m => ({ ...m, d: c.iso(m.d) })) }), ...(t === 'deals' && { log: r.log.map(l => ({ ...l, d: c.iso(l.d) })) }),
       ...(t === 'orders' && { no: r.no, st: r.st }), ...(t === 'invs' && { no: r.no, paid: r.paid }) }))]));
-    try { if (W && !await flush()) return; const { id } = await api('workspaces', { cfg: k.cfg, data }); A.shut(); await enter(id); Object.assign(c.u, { cust: true, tab: 'Look' }); say(k.cfg.name + ' is ready to customize'); }
+    if (W && !await flush()) throw new Error('Your last change is not saved yet. Try again in a moment.');
+    const { id } = await api('workspaces', { cfg: k.cfg, data }); await enter(id);
+  };
+  on('F', 'client', async () => {
+    const b = $('#modal .btn.p'), sample = $('#ns').checked, k = c.made(); if (!k) return;
+    b.disabled = true;
+    if (!sample) { k.data = Object.fromEntries(TYPES.map(t => [t, []])); Object.assign(k.cfg, { sample: false, people: [me.user.name], res: ['Team 1'] }); }
+    try { await X.create(k); A.shut(); Object.assign(c.u, { cust: true, tab: 'Look' }); say(k.cfg.name + ' is ready to customize'); }
     catch (e) { c.toast(e.message); } finally { b.disabled = false; }
   });
   F.gate = async () => {
