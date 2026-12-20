@@ -19,24 +19,32 @@ export async function registerRoutes(app:FastifyInstance,{ assets, workos, db, a
   const secure = appUrl.startsWith('https://'), NAME = secure ? '__Host-crm' : 'crm', lim = new Limiter();
   /* Pages */
   const textFile = (name:string) => assets ? assets[name] : readFile(new URL('../'+name,import.meta.url),'utf8');
-  const html = await textFile('index.html'), live = await textFile('web/live.js');
+  const html = await textFile('index.html'), live = await textFile('web/live.js'), home = await textFile('web/builder.html');
   const at = html.lastIndexOf('<script>');
   if (at < 0) throw new Error('index.html has no main script');
   const appHtml = html.slice(0, at) + '<script src="/live.js"></script>\n' + html.slice(at);
-  const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
+  const hashes = [...(html+'\n'+home).matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
   const csp = `default-src 'none'; script-src 'self' ${hashes}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
   app.addHook('onRequest', async (req, rep) => {
-    rep.headers({ 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store', ...(secure ? { 'strict-transport-security': 'max-age=31536000' } : {}) });
+    // Preserve the HTML and CSP at the edge; do not inject third-party analytics.
+    rep.headers({ 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store, no-transform', ...(secure ? { 'strict-transport-security': 'max-age=31536000' } : {}) });
+    const route=req.routeOptions.url||'';
+    if(['/login','/profile','/builder/:id','/app/:id','/crm','/demo','/health'].includes(route)||route.startsWith('/api/')||route.startsWith('/auth/'))rep.header('x-robots-tag','noindex, nofollow');
     // Other sites cannot add this header without permission, which stops them from submitting requests as a signed-in person.
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers['x-crm'] !== '1') throw new Fail(403, 'Request refused.');
   });
   const background = assets ? Buffer.from(assets['web/hills.jpg'],'base64') : await readFile(new URL('../web/hills.jpg', import.meta.url));
   app.get('/hills.jpg', (_req, rep) => rep.type('image/jpeg').header('cache-control', 'public, max-age=86400').send(background));
+  const sharingImage = assets ? Buffer.from(assets['web/og.jpg'],'base64') : await readFile(new URL('../web/og.jpg', import.meta.url));
+  app.get('/og.jpg', (_req, rep) => rep.type('image/jpeg').header('cache-control', 'public, max-age=86400').send(sharingImage));
   const icon = await textFile('web/tellbase-icon.svg');
   app.get('/tellbase-icon.svg', (_req, rep) => rep.type('image/svg+xml').header('cache-control', 'public, max-age=86400').send(icon));
-  const home = await textFile('web/builder.html');
   const script = await textFile('web/builder.js');
-  for (const route of ['/', '/login', '/profile', '/builder/:id', '/app/:id']) app.get(route, (_q,r) => r.type('text/html; charset=utf-8').send(home));
+  app.get('/', (_q,r) => r.type('text/html; charset=utf-8').send(home));
+  const privatePage = home.replace('name="robots" content="index, follow"','name="robots" content="noindex, nofollow"');
+  for (const route of ['/login', '/profile', '/builder/:id', '/app/:id']) app.get(route, (_q,r) => r.type('text/html; charset=utf-8').send(privatePage));
+  app.get('/robots.txt', (_q,r) => r.type('text/plain; charset=utf-8').header('cache-control','public, max-age=3600').send('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\nDisallow: /builder/\nDisallow: /app/\nDisallow: /login\nDisallow: /profile\nDisallow: /crm\nDisallow: /demo\nDisallow: /health\nSitemap: https://tellbase.app/sitemap.xml\n'));
+  app.get('/sitemap.xml', (_q,r) => r.type('application/xml; charset=utf-8').header('cache-control','public, max-age=3600').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://tellbase.app/</loc></url></urlset>'));
   app.get('/builder.js', (_q,r) => r.type('text/javascript; charset=utf-8').send(script));
   app.get('/crm', (_q, r) => r.type('text/html; charset=utf-8').send(appHtml));
   app.get('/demo', (_q, r) => r.type('text/html; charset=utf-8').send(html));

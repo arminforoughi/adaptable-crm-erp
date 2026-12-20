@@ -96,6 +96,12 @@ function accountPage(){
     catch(e){$('.error').textContent=e.message}
   }
 }
+async function startAuth(to,screenHint){
+  const response=await fetch('/auth/start',{method:'POST',headers:{'content-type':'application/json','x-crm':'1'},body:JSON.stringify({to,screenHint})})
+  const result=await response.json()
+  if(!response.ok)throw Error(result.error||'Sign-in is unavailable. Try again.')
+  location.assign(result.url)
+}
 function authPage(){
   const params=new URLSearchParams(location.search)
   const requested=params.get('to')||'/'
@@ -104,37 +110,30 @@ function authPage(){
   if(profile)return finish()
   const signup=params.has('signup')
   document.body.className='home'
-  const request=async(path,body)=>{
-    const response=await fetch('/auth/'+path,{method:'POST',headers:{'content-type':'application/json','x-crm':'1'},body:JSON.stringify(body)})
-    const json=await response.json()
-    if(!response.ok)throw Error(json.error||'Please try again.')
-    return json
-  }
-   function step(){
-     root.innerHTML=`<header>${logo}<a href="/">Back to home</a></header>
-       <main class="account"><h1>${signup?'Join Tellbase':'Welcome back'}</h1>
-       <p>${sessionStorage.getItem('pending-build')?'Your brief is saved. Sign in to continue building your app.':'Sign in to your private workspace or create a new account.'}</p>
-       <button class="primary" id="hosted">${signup?'Create account':'Continue to sign in'} →</button>
-       <p class="error" role="alert"></p></main>`
-     $('#hosted').onclick=async()=>{
-       $('#hosted').disabled=true
-       try{location.assign((await request('start',{to,screenHint:signup?'sign-up':'sign-in'})).url)}
-       catch(e){$('.error').textContent=e.message;$('#hosted').disabled=false}
-     }
-  }
-  step()
+   root.innerHTML=`<header>${logo}<a href="/">Back to home</a></header>
+     <main class="account"><h1>Opening sign-in…</h1><p role="status">Taking you to Tellbase's secure sign-in page.</p>
+     <p class="error" role="alert"></p><button class="primary" id="hosted" hidden>Try again</button></main>`
+   const begin=async()=>{
+     $('#hosted').hidden=true;$('.error').textContent=''
+     try{await startAuth(to,signup?'sign-up':'sign-in')}
+     catch(e){$('.error').textContent=e.message;$('#hosted').hidden=false}
+   }
+   $('#hosted').onclick=begin
+   begin()
 }
-function login(next, screenHint = 'sign-in', intent = '') {
+async function login(next, screenHint = 'sign-in', intent = '') {
   if (workos) {
     const draft=$('textarea')?.value.trim()
     if(!id && draft)sessionStorage.setItem('builder-draft',draft)
     else sessionStorage.removeItem('builder-draft')
     if(intent)sessionStorage.setItem('pending-build',JSON.stringify({intent,time:Date.now()}))
     else sessionStorage.removeItem('pending-build')
-    const target = new URL('/login',location.origin)
-    target.searchParams.set('to',location.pathname)
-    if(screenHint==='sign-up')target.searchParams.set('signup','1')
-    location.assign(target)
+    try{await startAuth(location.pathname,screenHint)}
+    catch(e){
+      const message=$('.composer .error')||$('.error')
+      if(message)message.textContent=e.message
+      else section('Sign-in unavailable',`<p role="alert">${esc(e.message)}</p><a href="/login">Try again</a>`)
+    }
     return
   }
   if (needsSetup && !setup) {
@@ -231,6 +230,7 @@ async function home() {
     </header>
     <main class="hero">
       <h1>What will you <em>build?</em></h1>
+      <p class="intro">Describe your business. Build your software.</p>
       ${composer()}
     </main>`;
   function showMenu(title, content) {

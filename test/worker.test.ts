@@ -28,8 +28,8 @@ test('Worker router and SQLite support sign-in, private apps, linked CRUD and ro
       catch(e) { sqlite.exec('ROLLBACK');throw e; }
     },
   } as unknown as Parameters<typeof database>[0];
-  const files=['index.html','web/builder.html','web/builder.js','web/live.js','web/hills.jpg','web/tellbase-icon.svg','ai/instructions/create.md','ai/instructions/edit.md','ai/examples/studio.json',...readdirSync(new URL('../migrations/',import.meta.url)).filter(n=>n.endsWith('.sql')).map(n=>'migrations/'+n)];
-  const assets=Object.fromEntries(files.map(p=>[p,readFileSync(new URL('../'+p,import.meta.url),p.endsWith('.jpg')?'base64':'utf8')]));
+  const files=['index.html','web/builder.html','web/builder.js','web/live.js','web/hills.jpg','web/og.jpg','web/tellbase-icon.svg','ai/instructions/create.md','ai/instructions/edit.md','ai/examples/studio.json',...readdirSync(new URL('../migrations/',import.meta.url)).filter(n=>n.endsWith('.sql')).map(n=>'migrations/'+n)];
+  const assets=Object.fromEntries(files.map(p=>[p,readFileSync(new URL('../'+p,import.meta.url),/\.(jpg|png)$/.test(p)?'base64':'utf8')]));
   const db=database(storage,assets);
   database(storage,assets); // Migrations are safe on restart.
   const config=workosConfig({WORKOS_CLIENT_ID:'client_test',WORKOS_API_KEY:'sk_test',WORKOS_COOKIE_PASSWORD:'s'.repeat(32),WORKOS_OWNER_EMAIL:'owner@example.com'})!;
