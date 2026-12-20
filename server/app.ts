@@ -7,11 +7,12 @@ import type { Db, Row } from './db.ts';
 import { Fail, Limiter, SESSION_DAYS, checkPassword, findLink, hashPassword, needsSetup, newId, newLink, newSession, sessionUser, sha, verifyLogin } from './auth.ts';
 import { Cfg, Import, Sync, day, email, id, password } from './schema.ts';
 import * as ws from './workspace.ts';
+import { change, invent, type Nexus } from './nexus.ts';
 
-export interface Options { db: Db; appUrl: string; setupToken: string; proxies?: number; log?: boolean; }
+export interface Options { db: Db; appUrl: string; setupToken: string; proxies?: number; log?: boolean; nexus?: Nexus; publicDemo?: boolean; }
 const ROOT = new URL('../', import.meta.url);
 
-export async function buildApp({ db, appUrl, setupToken, proxies = 0, log = false }: Options) {
+export async function buildApp({ db, appUrl, setupToken, proxies = 0, log = false, nexus = {}, publicDemo = false }: Options) {
   const app = Fastify({ logger: log ? { level: 'warn' } : false, trustProxy: (_address, hop) => hop < proxies, bodyLimit: 4 * 1024 * 1024 });
   const secure = appUrl.startsWith('https://'), NAME = secure ? '__Host-crm' : 'crm', lim = new Limiter();
   await app.register(cookie);
@@ -146,6 +147,23 @@ export async function buildApp({ db, appUrl, setupToken, proxies = 0, log = fals
     await db.q('update tenants set archived_at = now() where id = $1', [t]);
     await db.q(`insert into audit (tenant_id, user_id, action) values ($1, $2, 'workspace archived')`, [t, u.id]);
     return { ok: true };
+  });
+
+  /* Describing a business in plain words. Nothing is saved here: the page applies the answer through the usual, checked routes. */
+  let spent = { day: '', n: 0 };
+  app.get('/api/ai', async () => ({ ready: !!nexus.key, demo: !!nexus.key && publicDemo }));
+  app.post('/api/describe', async req => {
+    const b = z.object({ text: z.string().trim().min(3, 'Write a few words first').max(1500), cfg: Cfg.optional() }).parse(req.body);
+    const u = await sessionUser(db.q, req.cookies[NAME]), k = 'ai:' + (u?.id ?? req.ip);
+    if (!u && !publicDemo) throw new Fail(401, 'Please sign in.');
+    if (u && !u.studio && (!b.cfg || !(await db.q('select 1 from members where user_id = $1 and admin limit 1', [u.id])).length)) throw new Fail(403, 'Only an administrator can do that.');
+    lim.check(k, u ? 40 : 8); lim.fail(k);
+    if (!u) {   // strangers on the public demo share a daily allowance, so they cannot run up the bill
+      const d = new Date().toISOString().slice(0, 10); if (spent.day !== d) spent = { day: d, n: 0 };
+      if (++spent.n > 200) throw new Fail(429, 'The public demo has reached its limit for today.');
+    }
+    const { out, by } = await (b.cfg ? change(nexus, b.text, b.cfg) : invent(nexus, b.text));
+    return { ...out, by };
   });
 
   /* Team */

@@ -137,6 +137,9 @@ input[type=color]{width:60px;height:42px;padding:3px;border:1px solid var(--line
 .rw>label.k{flex:1 0 140px}.rw .in{min-height:38px;flex:1 1 120px}.rw .ic{width:34px;height:38px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 
+#say{padding:12px 18px;border-bottom:1px solid var(--line);display:grid;gap:8px}#say form{display:grid;gap:8px}.say{font:inherit!important;font-weight:400!important;height:auto!important;min-height:74px}
+#say ul{margin:0;padding-left:18px;font-size:14px;max-height:168px;overflow:auto}#say .row,.row3{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.rcpt{font-size:13px;font-weight:600}.rcpt b{font-variant-numeric:tabular-nums}
+.egs{display:grid;gap:6px}.egs button{text-align:left;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:14px;min-height:44px}.egs button:hover{border-color:var(--ink)}.err{color:var(--bad);font-weight:600}.err:empty{display:none}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111113;color:#fff;border:1px solid #55555c;border-radius:10px;padding:10px 16px;display:flex;gap:14px;align-items:center;z-index:60;max-width:calc(100vw - 32px)}
 #toast:empty{display:none}#toast button{font-weight:700;text-decoration:underline;min-height:32px;white-space:nowrap}
 #demo{background:#111113;color:#fff;font-family:Figtree,system-ui,sans-serif;padding:16px 20px 18px;display:flex;gap:14px 28px;align-items:center;flex-wrap:wrap;position:relative;z-index:55;--ac:#fff}
@@ -372,7 +375,7 @@ const PT={
  <label class="f">Currency<select class="in" data-b="cfg.cur">${opts(c.cur&&!CUR.includes(c.cur)?[c.cur,...CUR]:CUR,c.cur)}</select></label>
  ${grp('Date style',seg('cfg.loc',c.loc,[['en-US','Dec 18'],['en-GB','18 Dec (UK)'],['en-IE','18 Dec (EU)']]))}${grp('Totals',seg('cfg.lineTotal',c.lineTotal,[[false,'Typed in'],[true,'From item prices']]))}`}};
 function panel(){const e=$('#panel');e.hidden=!u.cust;$('#stage').classList.toggle('cust',u.cust);if(!u.cust){e.innerHTML='';return}const y=$('#pbody')?.scrollTop;
- e.innerHTML=`<header><h2>Customize</h2><button class="ic" data-a="cust" aria-label="Close customizer">${ic('x')}</button></header><div id="ptabs" role="tablist">${Object.keys(PT).map(t=>`<button role="tab" aria-selected="${t===u.tab}" data-a="tab" data-id="${t}">${t}</button>`).join('')}</div><div id="pbody">${PT[u.tab]()}</div><footer><button class="btn s" data-a="cfg">View setup file</button>${X&&!dm?'':'<button class="btn s" data-a="reset">Reset sample clients</button>'}</footer>`;$('#pbody').scrollTop=y||0}
+ e.innerHTML=`<header><h2>Customize</h2><button class="ic" data-a="cust" aria-label="Close customizer">${ic('x')}</button></header>${sayBox()}<div id="ptabs" role="tablist">${Object.keys(PT).map(t=>`<button role="tab" aria-selected="${t===u.tab}" data-a="tab" data-id="${t}">${t}</button>`).join('')}</div><div id="pbody">${PT[u.tab]()}</div><footer><button class="btn s" data-a="cfg">View setup file</button>${X&&!dm?'':'<button class="btn s" data-a="reset">Reset sample clients</button>'}</footer>`;$('#pbody').scrollTop=y||0}
 function all(){theme();bar();main();nav();top();drawer();panel()}
 
 /* ---------- Actions ---------- */
@@ -383,7 +386,33 @@ function stage(id,s){const d=by('deals',id);if(!d||d.stage===s)return;const n=C(
 function show(t,id){u.open={t,id};drawer();const d=$('#drawer').children[1];if(d)d.scrollTop=0;$('#dx')?.focus({preventScroll:true})}
 const add=(t,o)=>{const id=t[0]+uid();commit(()=>D()[LIST[t]].push({id,...o}));all();show(t,id);const n=$('#drawer input.in');n?.focus();n?.select()};
 const no=l=>Math.max(1000,...D()[l].map(x=>x.no))+1;
+/* ---------- Plain words in, workspace out (the server asks Fireworks Nexus) ---------- */
+let ai=false,ask=null,said=null;   /* ai: available here. ask: the request under way. said: what the last one did */
+const morph=f=>document.startViewTransition&&!matchMedia('(prefers-reduced-motion:reduce)').matches?document.startViewTransition(f):f();
+const bare=c=>{const{logo,...r}=c;return r};
+const EG=['Mobile dog groomer in Austin with two vans. I need each dog\'s breed, coat type and whether it bites.','Wedding florist in Bristol. Couples book a consultation, then approve a sample. Dates and venues matter most.','Film camera rental in Toronto. Every booking needs a deposit and a return date, and we run out of lenses.'];
+async function nexus(body,el){if(ask)return null;const ctl=new AbortController,t0=performance.now(),me=ask={ctl};el.err.textContent='';el.btn.disabled=true;const name=el.btn.textContent;
+ const t=setInterval(()=>{const b=$(el.sel);if(b){b.disabled=true;b.textContent=`Nexus is working, ${((performance.now()-t0)/1000).toFixed(1)} s`}},100);
+ try{const r=await fetch('/api/describe',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-crm':'1'},body:JSON.stringify(body)}),j=await r.json().catch(()=>null);if(!r.ok)throw Error(j?.error||'The server did not answer properly.');return j}
+ catch(e){if(e.name!=='AbortError'){const x=$(el.esel);if(x)x.textContent=e instanceof TypeError?'No connection, so nothing was changed. Try again.':e.message}return null}
+ finally{clearInterval(t);if(ask===me)ask=null;const b=$(el.sel);if(b){b.disabled=false;b.textContent=name}}}
+const els=(sel,esel)=>({sel,esel,btn:$(sel),err:$(esel)});
+const names=a=>a.map(x=>x.name||x.label||x.n||x).join(', ');
+/** Worked out by comparing the two setups, so it reports what really changed, not what the model says it did. */
+function changes(a,b){const L=[],flat=x=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v),eq=(x,y)=>flat(x)===flat(y),wid=h=>h.map(x=>WID[x.k]).join(', ');
+ if(a.name!==b.name)L.push(`Name: ${b.name}`);if(a.th.ac!==b.th.ac)L.push(`Colour: ${b.th.ac}`);if(!eq({...a.th,ac:0},{...b.th,ac:0}))L.push('Menu, type or spacing');
+ for(const k in b.w)if(!eq(a.w[k],b.w[k]))L.push(`Words: ${a.w[k][1]} → ${b.w[k][1]}`);
+ for(const[k,l]of[['stages','stage'],['fields','field'],['roles','role']]){const was=new Map(a[k].map(x=>[x.id,x])),now=new Map(b[k].map(x=>[x.id,x])),n=b[k].filter(x=>!was.has(x.id)),g=a[k].filter(x=>!now.has(x.id)),e=b[k].filter(x=>was.has(x.id)&&!eq({...was.get(x.id),won:0},{...x,won:0}));
+  if(n.length)L.push(`New ${l}: ${names(n)}`);if(g.length)L.push(`Removed ${l}: ${names(g)}`);for(const x of e){const o=was.get(x.id);if(k==='roles'&&!eq([...o.hide].sort(),[...x.hide].sort()))L.push(`${x.n} now ${x.hide.length?'cannot see '+x.hide.map(m=>b.w[{deals:'deal',contacts:'contact',schedule:'event',orders:'order',stock:'item',invoices:'invoice'}[m]]?.[1]||m).join(', '):'sees everything'}`);else L.push(`Changed ${l}: ${names([x])}`)}
+  if(!n.length&&!g.length&&!eq([...was.keys()],[...now.keys()]))L.push(`Order of ${l}s`)}
+ if(!eq(a.mods,b.mods))L.push('Menu order');if(!eq(a.home,b.home))L.push(`Home: ${wid(b.home)||'empty'}`);if(!eq(a.res,b.res))L.push(`Schedule columns: ${b.res.join(', ')}`);
+ if(a.sched!==b.sched)L.push(b.sched==='day'?'Schedule by the hour':'Schedule over five days');if(a.dealView!==b.dealView)L.push(`${b.w.deal[1]} as a ${b.dealView}`);if(a.cur!==b.cur)L.push(`Currency: ${b.cur}`);if(a.loc!==b.loc)L.push('Date style');return L}
+const setUp=c=>[`Menu: ${c.mods.filter(m=>m!=='home').map(m=>c.w[{deals:'deal',contacts:'contact',schedule:'event',orders:'order',stock:'item',invoices:'invoice'}[m]][1]).join(', ')}`,`Stages: ${names(c.stages)}`,`Fields: ${names(c.fields)||'none'}`,`Roles: ${names(c.roles)}`];
+const sayBox=()=>!ai||dm?'':`<section id="say"><form data-f="change"><label class="f">Change it in your own words<textarea class="in say" id="sayt" maxlength="1500" placeholder="For example, add a renewal date and hide invoices from sales">${esc(u.say||'')}</textarea></label><p class="err" id="sayerr" role="alert"></p><button class="btn p" id="saygo">Change it</button></form>${said&&said.cur===S.cur?`<div role="status"><p class="rcpt">${said.fresh?'Built':'Changed'} in <b>${(said.by.ms/1000).toFixed(1)} s</b> by ${esc(said.by.model)}, chosen by Nexus</p><ul>${said.list.map(l=>`<li>${esc(l)}</li>`).join('')||'<li>Nothing needed changing</li>'}</ul></div>`:''}</section>`;
+
 const A={
+ eg(e){$('#biz').value=EG[e.id];$('#biz').focus()},
+ template(){template()},
  undo(){if(!hist.length)return;S=JSON.parse(hist.pop());lastKey=null;save();all();toast('Change undone')},
  cust(){u.cust=!u.cust;all()},tab(e){u.tab=e.id;if(e.id==='Home')K().page='home';if(['Fields','Stages'].includes(e.id)&&mods().includes('deals'))K().page='deals';$('#pbody').scrollTop=0;all()},
  client(e){S.cur=e.id;u.open=null;u.own='';u.day=0;u.sort=['due',1];save();all();$('#main').scrollTop=0},
@@ -416,13 +445,24 @@ const A={
  reset(){commit(()=>{S=fresh()});u.open=null;all();toast('Sample clients restored','data-a="undo"','Undo')},
  cfg(){const c=cp(C());if(c.logo)c.logo='(image)';modal(`<h2>Setup file for ${esc(C().name)}</h2><p>One shared app reads this file to shape the client's workspace.</p><textarea class="in" id="cfgt" readonly aria-label="Setup file">${esc(JSON.stringify(c,null,2))}</textarea><div class="sw"><span><button type="button" style="width:auto;border-radius:8px;height:44px" class="btn p" data-a="copy">Copy</button></span><span><button type="button" style="width:auto;border-radius:8px;height:44px" class="btn" data-a="shut">Close</button></span></div>`)},
  copy(){const t=$('#cfgt');(navigator.clipboard?.writeText(t.value)||Promise.reject()).then(()=>toast('Copied'),()=>{t.select();toast('Press Ctrl or Cmd + C to copy')})},
- shut(){$('#modal').hidden=true;$('#modal').innerHTML=''},
- newclient(){modal(`<h2>New client</h2><label class="f">Company name<input class="in" id="nn" required maxlength="40" placeholder="For example, Alder Property Care"></label><div class="grp"><b>Start from</b><div class="tpl">${TPL.map((t,i)=>`<label><input type="radio" name="tp" value="${t[0]}" ${i?'':'checked'}><strong>${t[1]}</strong><small>${t[2]}</small></label>`).join('')}</div></div><div class="two"><label class="f" style="justify-items:start">Brand colour<input type="color" id="nc" value="#1f4fd8"></label><label class="f">Currency<select class="in" id="nu"><option value="">From the template</option>${opts(CUR)}</select></label></div>${X&&!dm?'<label class="k"><input type="checkbox" id="ns">Fill it with sample records</label>':''}<div style="display:flex;gap:10px"><button class="btn p">Create workspace</button><button type="button" class="btn" data-a="shut">Cancel</button></div>`,'client');$('#nn').focus()}};
+ shut(){if($('#biz'))ask?.ctl.abort();$('#modal').hidden=true;$('#modal').innerHTML=''},
+ newclient(){if(!ai||dm)return template();modal(`<h2>What does the business do?</h2><p>Describe it the way you would to a friend. Nexus sets up the words, stages, fields, roles and home screen, with example records.</p><label class="f"><span class="sr">Describe the business</span><textarea class="in say" id="biz" required minlength="3" maxlength="1500" style="min-height:112px"></textarea></label><div class="egs" role="group" aria-label="Examples">${EG.map((t,i)=>`<button type="button" data-a="eg" data-id="${i}">${esc(t)}</button>`).join('')}</div><p class="err" id="bizerr" role="alert"></p><div class="row3"><button class="btn p" id="bizgo">Build the workspace</button><button type="button" class="btn" data-a="template">Use a template</button><button type="button" class="btn" data-a="shut">Cancel</button></div>`,'build');$('#biz').focus()}};
+function template(){modal(`<h2>New client</h2><label class="f">Company name<input class="in" id="nn" required maxlength="40" placeholder="For example, Alder Property Care"></label><div class="grp"><b>Start from</b><div class="tpl">${TPL.map((t,i)=>`<label><input type="radio" name="tp" value="${t[0]}" ${i?'':'checked'}><strong>${t[1]}</strong><small>${t[2]}</small></label>`).join('')}</div></div><div class="two"><label class="f" style="justify-items:start">Brand colour<input type="color" id="nc" value="#1f4fd8"></label><label class="f">Currency<select class="in" id="nu"><option value="">From the template</option>${opts(CUR)}</select></label></div>${X&&!dm?'<label class="k"><input type="checkbox" id="ns">Fill it with sample records</label>':''}<div style="display:flex;gap:10px"><button class="btn p">Create workspace</button><button type="button" class="btn" data-a="shut">Cancel</button></div>`,'client');$('#nn').focus()}
 function modal(h,f='x'){const m=$('#modal');m.innerHTML=`<form data-f="${f}" role="dialog" aria-modal="true">${h}</form>`;m.hidden=false}
 function made(){const t=$('[name=tp]:checked').value,k=SEED[t==='min'?'nor':t](),c=k.cfg,n=$('#nn').value.trim();if(!n)return;c.name=n;c.th.ac=$('#nc').value;if($('#nu').value)c.cur=$('#nu').value;
   if(t==='min'){c.kind='Simple CRM';c.lineTotal=false;c.w={deal:['Deal','Pipeline'],contact:['Contact','Contacts'],order:['Order','Orders'],item:['Item','Items'],invoice:['Invoice','Invoices'],event:['Meeting','Meetings']};c.th={ac:c.th.ac,nav:'side',fill:'light',font:'Figtree',r:8,den:'regular'};c.dealView='board';c.fields=[];c.stages=st('New','Talking','Proposal','Won');c.roles=[{id:'r0',n:'Admin',hide:['orders','stock','invoices','schedule']}];c.home=[{k:'kpi',s:'full'},{k:'stages',s:'half'},{k:'next',s:'half'}];c.mods=MODS;k.data.deals.forEach((d,i)=>{d.value=1200+i*850;d.stage='s'+i%4;d.f={}})}
   return k}
-const F={x(){},client(){const k=made();if(!k)return;const id='k'+uid();commit(()=>{S.cl[id]=k;S.cur=id});A.shut();u.open=null;u.cust=true;u.tab='Look';all();toast(k.cfg.name+' is ready to customize')},
+const F={x(){},
+ async build(){const j=await nexus({text:$('#biz').value},els('#bizgo','#bizerr'));if(!j||!$('#biz'))return;const k={role:0,page:'home',cfg:j.cfg,data:j.data};
+  if(X){const b=$('#bizgo');b.disabled=true;try{await X.create(k)}catch(e){b.disabled=false;$('#bizerr').textContent=e.message;return}}else{const id='k'+uid();commit(()=>{S.cl[id]=k;S.cur=id})}
+  morph(()=>{A.shut();u.open=null;u.own='';u.day=0;u.say='';u.cust=true;said={cur:S.cur,by:j.by,fresh:true,list:setUp(j.cfg)};all();$('#main').scrollTop=0})},
+ async change(){const text=$('#sayt').value.trim();if(!text)return;const cur=S.cur,was=JSON.stringify(bare(C())),j=await nexus({text,cfg:bare(C())},els('#saygo','#sayerr'));if(!j||dm)return;
+  if(S.cur!==cur||JSON.stringify(bare(C()))!==was)return toast('The setup changed while Nexus was working, so its answer was not used. Try again.');
+  const old=C(),now={...j.cfg,...(old.logo&&{logo:old.logo})},list=changes(old,now);
+  morph(()=>{if(list.length)commit(()=>{const k=K(),at=id=>old.stages.findIndex(s=>s.id===id);k.cfg=now;k.role=Math.max(0,now.roles.findIndex(r=>r.id===old.roles[k.role]?.id));
+    D().deals.forEach(d=>{if(!now.stages.some(s=>s.id===d.stage)){const back=old.stages.slice(0,Math.max(0,at(d.stage))).reverse().find(s=>now.stages.some(n=>n.id===s.id));d.stage=(back||now.stages[0]).id}})});
+   u.say='';said={cur,by:j.by,list};all();if(list.length)toast('Workspace changed','data-a="undo"','Undo')})},
+ client(){const k=made();if(!k)return;const id='k'+uid();commit(()=>{S.cl[id]=k;S.cur=id});A.shut();u.open=null;u.cust=true;u.tab='Look';all();toast(k.cfg.name+' is ready to customize')},
  note(id){const v=$('#note').value.trim();if(!v)return;commit(()=>by('deals',id).log.push({d:0,t:v}));drawer();bar();$('#note').focus()},
  adj(id){const v=+$('#adj').value;if(!v)return;commit(()=>by('items',id).moves.push({d:0,q:v,w:'Manual count'}));all()}};
 
@@ -468,6 +508,7 @@ document.addEventListener('keydown',e=>{if(dm){if(e.key==='Escape')A.dexit();els
  if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();$('#q').focus()}
  if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!e.target.matches('input,textarea')){e.preventDefault();A.undo()}});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+ if(t.id==='sayt'){u.say=t.value;return}
  if(t.id==='q'){const q=t.value.trim().toLowerCase(),r=[];if(q)for(const[k,m]of[['deal','deals'],['contact','contacts'],['order','orders'],['item','stock'],['invoice','invoices']])if(mods().includes(m))for(const x of D()[LIST[k]]){const n=x.title||x.org||x.name;if([n,x.name,x.no,x.city,x.phone].join(' ').toLowerCase().includes(q))r.push(`<button data-a="open" data-t="${k}" data-id="${x.id}"><strong>${esc(n)}</strong><br><small>${W(k,0)}</small></button>`)}$('#hits').innerHTML=q?r.slice(0,7).join('')||'<p>No matches.</p>':'';return}
  if(t.id==='role'){K().role=+t.value;u.open=null;save();return all()}
  if(t.id==='own'){u.own=t.value;return main()}
@@ -493,6 +534,7 @@ document.addEventListener('drop',e=>{const z=zone(e);if(!z)return;e.preventDefau
 function start(d){if(X)return X.boot({A,F,PT,all,bar,nav,main,top,drawer,panel,toast,modal,show,esc,uid,by,iso,off,opts,made,ini,K,C,D,sees,typing:()=>!!document.activeElement?.closest('#drawer,#panel,#modal')&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName),
   get S(){return S},set S(v){S=v},get u(){return u},get dm(){return dm},clearHist(){hist=[];lastKey=null},newDay(){base=new Date()},get base(){return base}});
  try{S=d?.S||JSON.parse(localStorage.getItem(KEY))}catch{}if(!S?.cl?.[S.cur])S=fresh();if(d?.u)u=d.u;all();if(location.hash==='#demo')A.demo()}
+if(location.protocol.startsWith('http')&&!window.claude)fetch('/api/ai').then(r=>r.ok?r.json():{}).then(r=>{ai=!!(X?r.ready:r.demo);if(ai&&S?.cur&&K().data)panel()}).catch(()=>{});
 addEventListener('hashchange',()=>{if(location.hash==='#demo'&&(!X||X.ready))A.demo()});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>dm?JSON.parse(dm.keep):({S,u}));hot?.ready&&!X?hot.ready(start):start(hot?.data);
 }
