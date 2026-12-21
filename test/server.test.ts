@@ -202,7 +202,14 @@ test('builder validates linked records, revisions and owner access', async () =>
   const save = {action:'save', revision:1, entity:'clients',cells:{name:'Ada',email:'a@example.com'}};
   const write = (b:Row,status=200)=>status===200? owner.ok('POST',url+'/records',b):owner.no(status,'POST',url+'/records',b);
   await write({...save,cells:{name:'  '}},400);
-  await write(save);
+  await write({...save,file:{name:'bad.exe',data:'YWJj'}},400);
+  await write({...save,file:{name:'notes.txt',data:'YWJj'}});
+  const [file]=(await read()).files;
+  assert.equal(file.filename,'notes.txt');
+  assert.equal(file.payload,undefined);
+  const download=url+'/files/'+file.id;
+  assert.equal((await owner.ok('GET',download)).payload,'YWJj');
+  await member.no(403,'GET',download);
   await write(save,409);
   await write({...save,revision:2},400);
   const client = (await read()).rows[0].id;
@@ -217,4 +224,5 @@ test('builder validates linked records, revisions and owner access', async () =>
   await write({action:'delete',revision:4,id:pid});
   await write({action:'delete',revision:5,id:client});
   assert.deepEqual((await read()).rows,[]);
+  await owner.no(404,"GET",download);
 });

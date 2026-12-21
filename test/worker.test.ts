@@ -28,7 +28,7 @@ test('Worker router and SQLite support sign-in, private apps, linked CRUD and ro
       catch(e) { sqlite.exec('ROLLBACK');throw e; }
     },
   } as unknown as Parameters<typeof database>[0];
-  const files=['index.html','web/builder.html','web/builder.js','web/live.js','web/hills.jpg','web/og.jpg','web/tellbase-icon.svg','ai/instructions/create.md','ai/instructions/edit.md','ai/examples/studio.json',...readdirSync(new URL('../migrations/',import.meta.url)).filter(n=>n.endsWith('.sql')).map(n=>'migrations/'+n)];
+  const files=['index.html','web/builder.html','web/builder.js','web/experience.js','web/live.js','web/documents.bundle.js','web/pdf.worker.mjs','web/hills.jpg','web/og.jpg','web/tellbase-icon.svg','ai/instructions/create.md','ai/instructions/edit.md','ai/instructions/seed.md','ai/instructions/files.md','ai/examples/studio.json','ai/examples/service.json','ai/examples/warehouse.json','ai/examples/projects.json',...readdirSync(new URL('../migrations/',import.meta.url)).filter(n=>n.endsWith('.sql')).map(n=>'migrations/'+n)];
   const assets=Object.fromEntries(files.map(p=>[p,readFileSync(new URL('../'+p,import.meta.url),/\.(jpg|png)$/.test(p)?'base64':'utf8')]));
   const db=database(storage,assets);
   database(storage,assets); // Migrations are safe on restart.
@@ -57,6 +57,10 @@ test('Worker router and SQLite support sign-in, private apps, linked CRUD and ro
     const created=await call('/api/apps',{template:'studio'});
     assert.equal(created.status,200,await created.clone().text());
     const {id}=await created.json() as {id:string};
+    assert.match(await (await call('/builder/'+id)).text(),/src="\/experience.js"/);
+    assert.match(await (await call('/experience.js')).text(),/function customize/);
+    const stock=await call('/api/apps',{template:'warehouse'});
+    assert.equal(stock.status,200,await stock.clone().text());
     const path='/api/apps/'+id;
     const write=async(body:object,status=200)=>{
       const r=await call(path+'/records',body);assert.equal(r.status,status,await r.text());
@@ -75,6 +79,10 @@ test('Worker router and SQLite support sign-in, private apps, linked CRUD and ro
     await db.q('insert into ai_usage(user_id,day,n) values($1,$2,40)',[uid,new Date().toISOString().slice(0,10)]);
     assert.equal((await call('/api/apps',{prompt:'Build a dealership app'})).status,429);
     assert.equal((await db.q('select n from ai_usage where user_id=$1',['@global'])).length,0);
+    const customized=await call(path+'/edit',{revision:3,customize:{theme:'bold',pages:[{key:'projects',view:'board',ui:{group:'status',amount:'budget'}}]}});
+    assert.equal(customized.status,200,await customized.clone().text());
+    assert.equal((await read()).rows.length,2);
+    assert.equal((await call(path+'/undo',{revision:4})).status,200);
     // The original CRM still uses these shared handlers and storage.
     user.email=config.owner;
     await db.q('update users set email=$1,studio=true where id=$2',[user.email,uid]);

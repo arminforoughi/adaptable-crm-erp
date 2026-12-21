@@ -1,0 +1,24 @@
+{
+  "name":"Project Office","layout":"top","theme":"editorial","accent":"#713c36","start":"projects",
+  "dashboard":["metrics","upcoming","charts","quick"],
+  "entities":[
+    {"key":"projects","label":"Projects","view":"timeline",
+     "ui":{"views":["board","table"],"date":"start","end":"finish","group":"phase","open":"profile","addLabel":"Plan project","highlights":["lead","phase"]},
+     "fields":[
+       {"key":"name","label":"Project","type":"text","required":true},
+       {"key":"lead","label":"Lead","type":"text"},
+       {"key":"start","label":"Start","type":"date"},
+       {"key":"finish","label":"Finish","type":"date"},
+       {"key":"phase","label":"Phase","type":"select","options":["Planning","Active","Delivered"]}
+     ]},
+    {"key":"tasks","label":"Work board","view":"board",
+     "ui":{"views":["queue","table"],"group":"stage","amount":"hours","addLabel":"Add task","highlights":["project","owner","hours"]},
+     "fields":[
+       {"key":"name","label":"Task","type":"text","required":true},
+       {"key":"project","label":"Project","type":"ref","target":"projects"},
+       {"key":"owner","label":"Owner","type":"text"},
+       {"key":"stage","label":"Stage","type":"select","options":["Ready","In progress","In review","Done"]},
+       {"key":"hours","label":"Planned hours","type":"number","min":0,"aggregate":"sum"}
+     ]}
+  ]
+}

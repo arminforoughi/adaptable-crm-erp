@@ -104,3 +104,36 @@ test('builder generates a design, sends only schema for edits and protects popul
     assert.equal(loaded.spec.entities[0].fields[1].key,'km');
   } finally {await app.close();await store.close()}
 });
+
+test('Nexus picks a workflow in one call and later edits keep manual bindings', async()=>{
+  const store=await openDb({});
+  const app=await buildApp({db:store,appUrl:'http://localhost',setupToken:'t',nexus:nx()});
+  try {
+    let cookie='';
+    const post=(path:string,payload:object)=>app.inject({method:'POST',url:'/api/'+path,headers:{'x-crm':'1',cookie},payload});
+    const setup=await post('setup',{name:'Owner',email:'owner@example.org',token:'t',password:'correct horse battery'});
+    cookie='crm='+setup.cookies[0].value;
+    const fields=[{key:'name',label:'Name',type:'text',required:true},{key:'count',label:'On hand',type:'number',min:0}];
+    const ui={quantity:'count',views:['table'],addLabel:'Receive goods'};
+    const spec={name:'Parts',accent:'#225599',layout:'top',theme:'compact',start:'parts',entities:[{key:'parts',label:'Parts',view:'stock',fields,ui}]};
+    says(spec);
+    const created=await post('apps',{prompt:'Track inventory of parts'});
+    assert.equal(created.statusCode,200,created.body);
+    assert.equal(seen.length,1);
+    assert.match(seen[0].messages[0].content,/Inventory \{/);
+    assert.doesNotMatch(seen[0].messages[0].content,/Appointments \{/);
+    const path='apps/'+created.json().id;
+    const manual=await post(path+'/edit',{revision:1,customize:{pages:[{key:'parts',ui:{...ui,open:'profile'}}]}});
+    assert.equal(manual.statusCode,200,manual.body);
+    assert.equal(seen.length,1);
+    says({pages:[{key:'parts',ui:{addLabel:'Add part'}}]});
+    const edited=await post(path+'/edit',{revision:2,prompt:'Change creation button to Add part'});
+    assert.equal(edited.statusCode,200,edited.body);
+    assert.equal(seen.length,1);
+    const promptContract=seen[0].messages[0].content.split('\n').at(-1);
+    assert.ok(promptContract.length<JSON.stringify(seen[0].response_format.json_schema.schema).length);
+    assert.ok(JSON.parse(promptContract).$defs);
+    const loaded=(await app.inject({url:'/api/'+path,headers:{cookie}})).json();
+    assert.deepEqual(loaded.spec.entities[0].ui,{...ui,open:'profile',addLabel:'Add part'});
+  } finally {await app.close();await store.close()}
+});

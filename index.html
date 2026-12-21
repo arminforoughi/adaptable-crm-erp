@@ -514,17 +514,44 @@ Object.assign(A,{
 document.addEventListener('invalid',e=>{e.preventDefault();if(e.target===e.target.form?.querySelector(':invalid')){toast(e.target.validationMessage);e.target.focus()}},true);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!e.target.closest('#find')&&$('#hits'))$('#hits').innerHTML='';if(!b||b.disabled||b.tagName==='SELECT')return;if(b.closest('#toast'))$('#toast').innerHTML='';A[b.dataset.a](b.dataset,b,e);if(b.closest('#hits')){$('#hits').innerHTML='';$('#q').value=''}});
 document.addEventListener('submit',e=>{e.preventDefault();F[e.target.dataset.f]?.(e.target.dataset.id)});
+function searchRecords(value){
+ const q=value.trim().toLowerCase(),hits=$('#hits'),results=[];
+ if(!q){hits.innerHTML='';return}
+ const visible=mods(),data=D();
+ for(const [kind,module] of Object.entries(OF)){
+  if(!visible.includes(module))continue;
+  for(const x of data[LIST[kind]]){
+   if(![x.title,x.org,x.name,x.no,x.city,x.phone,x.who,x.owner].filter(v=>v!=null&&v!=='').join(' ').toLowerCase().includes(q))continue;
+   const name=x.title||x.org||x.name||x.no||W(kind,0);
+   const detail=kind==='contact'&&x.org?x.name:kind==='event'?x.who:x.no;
+   results.push(`<button data-a="open" data-t="${kind}" data-id="${esc(x.id)}"><strong>${esc(name)}</strong><br><small>${W(kind,0)}${detail?' · '+esc(detail):''}</small></button>`);
+   if(results.length===7){hits.innerHTML=results.join('');return}
+  }
+ }
+ hits.innerHTML=results.join('')||'<p>No matches.</p>';
+}
 document.addEventListener('keydown',e=>{if(dm){if(e.key==='Escape')A.dexit();else if(e.key==='ArrowRight')A.dnext();else if(e.key==='ArrowLeft')A.dback();return}
+ if(e.target.closest?.('#find')&&!e.isComposing){
+  const first=$('#hits button');
+  if(e.key==='Escape'&&$('#hits').innerHTML){e.preventDefault();$('#hits').innerHTML='';$('#q').focus();return}
+  if(first&&e.key==='Enter'&&e.target.id==='q'){e.preventDefault();first.click();return}
+  if(first&&(e.key==='ArrowDown'||e.key==='ArrowUp')){
+   e.preventDefault();
+   const down=e.key==='ArrowDown';
+   const next=e.target.id==='q'?(down?first:$('#hits').lastElementChild):(down?e.target.nextElementSibling:e.target.previousElementSibling);
+   (next||$('#q')).focus();return
+  }
+ }
  if(e.key==='Escape'){if(!$('#modal').hidden)A.shut();else if($('#hits')?.innerHTML)$('#hits').innerHTML='';else if(u.open)A.close()}
  if((e.key==='Enter'||e.key===' ')&&e.target.matches('.card')){e.preventDefault();show('deal',e.target.dataset.id)}
- if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();$('#q').focus()}
+ if((e.metaKey||e.ctrlKey)&&e.key==='k'&&$('#q')&&$('#modal').hidden){e.preventDefault();$('#q').focus();$('#q').select();searchRecords($('#q').value)}
  if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!e.target.matches('input,textarea')){e.preventDefault();A.undo()}});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(t.id==='sayt'){u.say=t.value;return}
- if(t.id==='q'){const q=t.value.trim().toLowerCase(),r=[];if(q)for(const[k,m]of[['deal','deals'],['contact','contacts'],['order','orders'],['item','stock'],['invoice','invoices']])if(mods().includes(m))for(const x of D()[LIST[k]]){const n=x.title||x.org||x.name;if([n,x.name,x.no,x.city,x.phone].join(' ').toLowerCase().includes(q))r.push(`<button data-a="open" data-t="${k}" data-id="${x.id}"><strong>${esc(n)}</strong><br><small>${W(k,0)}</small></button>`)}$('#hits').innerHTML=q?r.slice(0,7).join('')||'<p>No matches.</p>':'';return}
+ if(t.id==='q')return searchRecords(t.value);
  if(t.id==='role'){K().role=+t.value;u.open=null;save();return all()}
  if(t.id==='own'){u.own=t.value;return main()}
- if(t.id==='logo'){const f=t.files[0];if(!f)return;const i=new Image,url=URL.createObjectURL(f);i.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,128/Math.max(i.width,i.height));c.width=Math.max(1,i.width*s);c.height=Math.max(1,i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(url);commit(()=>C().logo=c.toDataURL('image/png'));all()};i.onerror=()=>toast('That image could not be opened. Try a PNG or JPEG.');i.src=url;return}
+ if(t.id==='logo'){const f=t.files[0];if(!f)return;const i=new Image,url=URL.createObjectURL(f);i.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,128/Math.max(i.width,i.height));c.width=Math.max(1,i.width*s);c.height=Math.max(1,i.height*s);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(url);commit(()=>C().logo=c.toDataURL('image/png'));all()};i.onerror=()=>{URL.revokeObjectURL(url);toast('That image could not be opened. Try a PNG or JPEG.')};i.src=url;return}
  if(d.mod){commit(()=>{const r=C().roles[K().role];r.hide=t.checked?r.hide.filter(m=>m!==d.mod):[...r.hide,d.mod]});return all()}
  if(d.ft){const f=C().fields[d.ft];commit(()=>{f.type=t.value;if(f.type==='select'&&!f.opts.length)f.opts=['Option 1','Option 2'];D().deals.forEach(x=>{const v=x.f[f.id];if(f.type==='number'||f.type==='date')delete x.f[f.id];else if(f.type==='check')x.f[f.id]=!!v;else if(f.type==='select'){if(!f.opts.includes(v))delete x.f[f.id]}})});return all()}
  if(!d.b)return;if((d.k==='num'||d.k==='off')&&t.value==='')return;if(d.k==='off'&&!/^(19|20|21)\d\d-/.test(t.value))return;if(d.k==='num'&&t.min!==''&&+t.value<+t.min)return;

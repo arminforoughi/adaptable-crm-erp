@@ -1,0 +1,19 @@
+{
+  "name":"Supply Room","layout":"side","theme":"compact","accent":"#18594e","start":"items",
+  "dashboard":["alerts","metrics","counts","quick"],
+  "entities":[
+    {"key":"items","label":"Stockroom","view":"stock",
+     "ui":{"views":["table","cards"],"quantity":"on_hand","minimum":"reorder","addLabel":"Add item","highlights":["sku","supplier"],"open":"profile"},
+     "fields":[
+       {"key":"name","label":"Product","type":"text","required":true},
+       {"key":"sku","label":"SKU","type":"text","unique":true},
+       {"key":"supplier","label":"Supplier","type":"ref","target":"suppliers"},
+       {"key":"on_hand","label":"On hand","type":"number","required":true,"min":0,"aggregate":"sum"},
+       {"key":"reorder","label":"Reorder level","type":"number","min":0,"aggregate":"none"}
+     ]},
+    {"key":"suppliers","label":"Suppliers","view":"cards","ui":{"views":["table"],"open":"profile","addLabel":"Add supplier"},
+     "fields":[{"key":"name","label":"Supplier","type":"text","required":true},{"key":"email","label":"Ordering email","type":"email"}]},
+    {"key":"purchases","label":"Purchases","view":"ledger","ui":{"views":["table"],"amount":"total","date":"ordered","addLabel":"Log purchase"},
+     "fields":[{"key":"po","label":"Order number","type":"text","required":true,"unique":true},{"key":"supplier","label":"Supplier","type":"ref","target":"suppliers"},{"key":"ordered","label":"Order date","type":"date"},{"key":"total","label":"Order total","type":"number","min":0,"aggregate":"sum"}]}
+  ]
+}
