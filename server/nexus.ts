@@ -135,13 +135,36 @@ async function ask(o: Nexus, messages: Message[], schema: unknown, signal: Abort
 /** Models sometimes wrap JSON in a code fence or a sentence. */
 const json = (t: string) => { t = t.replace(/<think>[\s\S]*?<\/think>/g, ''); const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b < a) throw new Error('The answer held no JSON object'); return JSON.parse(t.slice(a, b + 1)); };
 const why = (e: unknown) => e instanceof z.ZodError ? e.issues.slice(0, 6).map(i => `${i.path.join('.')}: ${i.message}`).join('; ') : (e as Error).message;
+export class InvalidGeneration extends Fail {
+  reason: string;
+  constructor(reason: string, message?: string) {
+    super(502, message ? `${message} ${reason.slice(0, 500)}` : 'Nexus sent a setup that does not work, twice. Nothing was changed. Try describing it differently.');
+    this.reason = reason;
+  }
+}
+
+// Keep the provider's structured-output schema inline for compatibility. The system
+// prompt can reference repeated definitions, especially for create + edit patches.
+// Only static schema data is cached, never prompts, documents or replies.
+const contracts = new WeakMap<z.ZodType,{shape:unknown; text:string}>();
+function contract(schema:z.ZodType) {
+  let cached=contracts.get(schema);
+  if (!cached) {
+    const shape=z.toJSONSchema(schema);
+    const inline=JSON.stringify(shape);
+    const compact=JSON.stringify(z.toJSONSchema(schema,{reused:'ref'}));
+    cached={shape,text:compact.length<inline.length ? compact : inline};
+    contracts.set(schema,cached);
+  }
+  return cached;
+}
 
 /** Asks Nexus, checks the answer and, if it does not fit, sends the problem back once. */
-export async function run<T>(o: Nexus, system: string, user: string, schema: z.ZodType, build: (x: any) => T): Promise<{ out: T; by: Receipt }> {
+export async function run<T>(o: Nexus, system: string, user: string, schema: z.ZodType, build: (x: any) => T, failureMessage?: string): Promise<{ out: T; by: Receipt }> {
   if (!o.key) throw new Fail(503, 'Nexus is not connected. Add FIREWORKS_API_KEY to the .env file and restart the server.');
-  const shape = z.toJSONSchema(schema), t0 = performance.now(), signal = AbortSignal.timeout(o.timeout ?? 60_000);
-  const messages: Message[] = [{ role: 'system', content: `${system}\n${JSON.stringify(shape)}` }, { role: 'user', content: user }];
-  let strict = true, tokens = 0, tries = 0, bad = 0;
+  const {shape,text} = contract(schema), t0 = performance.now(), signal = AbortSignal.timeout(o.timeout ?? 60_000);
+  const messages: Message[] = [{ role: 'system', content: `${system}\n${text}` }, { role: 'user', content: user }];
+  let strict = true, tokens = 0, tries = 0, bad = 0, problem = 'No usable JSON answer was returned.';
   try {
     while (tries < 4) {
       tries++;
@@ -154,8 +177,9 @@ export async function run<T>(o: Nexus, system: string, user: string, schema: z.Z
       tokens += r.tokens!;
       try { return { out: build(schema.parse(json(r.text!))), by: { model: r.model!.split('/').at(-1)!, ms: Math.round(performance.now() - t0), tokens, tries } }; }
       catch (e) {
+        problem = why(e);
         if (bad++) break;
-        messages.push({ role: 'assistant', content: r.text! || '(empty)' }, { role: 'user', content: `That does not fit: ${why(e)}. Send the whole corrected JSON object.` });
+        messages.push({ role: 'assistant', content: r.text! || '(empty)' }, { role: 'user', content: `That does not fit: ${problem}. Send the whole corrected JSON object.` });
       }
     }
   } catch (e: any) {
@@ -163,7 +187,7 @@ export async function run<T>(o: Nexus, system: string, user: string, schema: z.Z
     if (e.name === 'TimeoutError') throw new Fail(504, 'Nexus took too long. Nothing was changed. Try again.');
     console.error(e); throw new Fail(502, 'Could not reach Nexus. Nothing was changed.');
   }
-  throw new Fail(502, 'Nexus sent a setup that does not work, twice. Nothing was changed. Try describing it differently.');
+  throw new InvalidGeneration(problem, failureMessage);
 }
 
 export const invent = (o: Nexus, text: string) => run(o, GUIDE, `The business, in the person's own words:\n"""${text}"""\n

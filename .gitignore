@@ -7,3 +7,5 @@ data/
 .env.*
 !.env.example
 cloudflare/assets.json
+web/documents.bundle.js
+web/pdf.worker.mjs

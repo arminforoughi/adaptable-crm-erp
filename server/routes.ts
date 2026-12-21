@@ -24,7 +24,7 @@ export async function registerRoutes(app:FastifyInstance,{ assets, workos, db, a
   if (at < 0) throw new Error('index.html has no main script');
   const appHtml = html.slice(0, at) + '<script src="/live.js"></script>\n' + html.slice(at);
   const hashes = [...(html+'\n'+home).matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
-  const csp = `default-src 'none'; script-src 'self' ${hashes}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+  const csp = `default-src 'none'; script-src 'self' ${hashes}; worker-src 'self' blob:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
   app.addHook('onRequest', async (req, rep) => {
     // Preserve the HTML and CSP at the edge; do not inject third-party analytics.
     rep.headers({ 'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store, no-transform', ...(secure ? { 'strict-transport-security': 'max-age=31536000' } : {}) });
@@ -35,17 +35,25 @@ export async function registerRoutes(app:FastifyInstance,{ assets, workos, db, a
   });
   const background = assets ? Buffer.from(assets['web/hills.jpg'],'base64') : await readFile(new URL('../web/hills.jpg', import.meta.url));
   app.get('/hills.jpg', (_req, rep) => rep.type('image/jpeg').header('cache-control', 'public, max-age=86400').send(background));
+  for (let i=1;i<=10;i++) {
+    const name=`hero-${String(i).padStart(2,'0')}.svg`, artwork=await textFile('web/art/'+name);
+    app.get('/art/'+name, (_req,rep)=>rep.type('image/svg+xml').header('cache-control','public, max-age=86400').send(artwork));
+  }
   const sharingImage = assets ? Buffer.from(assets['web/og.jpg'],'base64') : await readFile(new URL('../web/og.jpg', import.meta.url));
   app.get('/og.jpg', (_req, rep) => rep.type('image/jpeg').header('cache-control', 'public, max-age=86400').send(sharingImage));
   const icon = await textFile('web/tellbase-icon.svg');
   app.get('/tellbase-icon.svg', (_req, rep) => rep.type('image/svg+xml').header('cache-control', 'public, max-age=86400').send(icon));
   const script = await textFile('web/builder.js');
   app.get('/', (_q,r) => r.type('text/html; charset=utf-8').send(home));
-  const privatePage = home.replace('name="robots" content="index, follow"','name="robots" content="noindex, nofollow"');
+  const privatePage = home.replace('<script src="/builder.js">','<script src="/experience.js"></script><script src="/builder.js">').replace('name="robots" content="index, follow"','name="robots" content="noindex, nofollow"');
   for (const route of ['/login', '/profile', '/builder/:id', '/app/:id']) app.get(route, (_q,r) => r.type('text/html; charset=utf-8').send(privatePage));
   app.get('/robots.txt', (_q,r) => r.type('text/plain; charset=utf-8').header('cache-control','public, max-age=3600').send('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /auth/\nDisallow: /builder/\nDisallow: /app/\nDisallow: /login\nDisallow: /profile\nDisallow: /crm\nDisallow: /demo\nDisallow: /health\nSitemap: https://tellbase.app/sitemap.xml\n'));
   app.get('/sitemap.xml', (_q,r) => r.type('application/xml; charset=utf-8').header('cache-control','public, max-age=3600').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://tellbase.app/</loc></url></urlset>'));
   app.get('/builder.js', (_q,r) => r.type('text/javascript; charset=utf-8').send(script));
+  for (const name of ['experience.js', 'documents.bundle.js', 'pdf.worker.mjs']) {
+    const code = await textFile('web/' + name);
+    app.get('/' + name, (_q,r) => r.type('text/javascript; charset=utf-8').send(code));
+  }
   app.get('/crm', (_q, r) => r.type('text/html; charset=utf-8').send(appHtml));
   app.get('/demo', (_q, r) => r.type('text/html; charset=utf-8').send(html));
   app.get('/live.js', (_q, r) => r.type('text/javascript; charset=utf-8').send(live));

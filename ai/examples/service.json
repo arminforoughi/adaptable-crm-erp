@@ -1,0 +1,27 @@
+{
+  "name":"Field Service", "layout":"top", "accent":"#285786", "theme":"bold", "start":"visits",
+  "dashboard":["upcoming","charts","counts","quick"],
+  "entities":[
+    {"key":"visits","label":"Visits","view":"calendar",
+     "ui":{"views":["queue","table"],"date":"day","group":"status","addLabel":"Book visit","highlights":["time","client","technician","status"],"open":"profile"},
+     "fields":[
+       {"key":"job","label":"Service","type":"text","required":true},
+       {"key":"client","label":"Client","type":"ref","target":"clients"},
+       {"key":"day","label":"Visit date","type":"date","required":true},
+       {"key":"time","label":"Time","type":"text"},
+       {"key":"technician","label":"Technician","type":"text"},
+       {"key":"status","label":"Visit status","type":"select","options":["Scheduled","On site","Complete","Cancelled"]}
+     ]},
+    {"key":"requests","label":"Requests","view":"queue",
+     "ui":{"views":["board","table"],"group":"state","date":"due","addLabel":"Log request","highlights":["client","priority"]},
+     "fields":[
+       {"key":"subject","label":"Request","type":"text","required":true},
+       {"key":"client","label":"Client","type":"ref","target":"clients"},
+       {"key":"priority","label":"Priority","type":"select","options":["Urgent","Normal"]},
+       {"key":"state","label":"Decision","type":"select","options":["Pending","Approved","Declined"],"required":true},
+       {"key":"due","label":"Review by","type":"date"}
+     ]},
+    {"key":"clients","label":"Clients","view":"cards","ui":{"views":["table"],"open":"profile","addLabel":"Add client"},
+     "fields":[{"key":"name","label":"Name","type":"text","required":true},{"key":"address","label":"Address","type":"text"},{"key":"phone","label":"Phone","type":"text"}]}
+  ]
+}
