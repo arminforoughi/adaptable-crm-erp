@@ -86,7 +86,7 @@ test('requests from other sites and unknown script sources are refused', async (
   assert.equal((await owner.call('POST', 'logout', {}, {})).status, 403);
   const r = await app.inject('/');
   assert.match(String(r.headers['content-security-policy']), /script-src 'self' 'sha256-/); assert.ok(!/script-src[^;]*unsafe/.test(String(r.headers['content-security-policy'])));
-  assert.match(r.body, /<script src="\/live.js">/); assert.ok(!(await app.inject('/demo')).body.includes('src="/live.js"'));
+  assert.match(r.body, /builder[.]js/); assert.match((await app.inject('/crm')).body, /<script src="\/live.js">/); assert.ok(!(await app.inject('/demo')).body.includes('src="/live.js"'));
 });
 
 test('a person reaches only their own workspaces', async () => {
@@ -189,4 +189,32 @@ test('links work once; an existing person must use their own password', async ()
   await p.no(401, 'GET', 'me'); await p.no(401, 'POST', 'login', { email: mail, password: PW });
   const i = await tok(`w/${a}/invite`, { email: 'late@example.com', role: 'all', admin: false }); await owner.ok('POST', `w/${a}/invite/${(await owner.ok('GET', `w/${a}/team`)).invites[0].id}/cancel`, {}); await new Person().no(410, 'POST', 'link/info', { token: i });
   await owner.ok('POST', `w/${b}/archive`, {}); await owner.no(404, 'GET', `w/${b}`);
+});
+
+test('builder validates linked records, revisions and owner access', async () => {
+  const { id } = await owner.ok('POST', 'apps', { template: 'studio' });
+  const url = 'apps/' + id;
+  const read = () => owner.ok('GET', url);
+  await new Person().no(401, 'GET', url);
+  const member = await join(await space(), 'all', true);
+  await member.no(403, 'GET', url);
+  await owner.no(503, 'POST', 'apps', {prompt:'Build a shop'});
+  const save = {action:'save', revision:1, entity:'clients',cells:{name:'Ada',email:'a@example.com'}};
+  const write = (b:Row,status=200)=>status===200? owner.ok('POST',url+'/records',b):owner.no(status,'POST',url+'/records',b);
+  await write({...save,cells:{name:'  '}},400);
+  await write(save);
+  await write(save,409);
+  await write({...save,revision:2},400);
+  const client = (await read()).rows[0].id;
+  const project = {action:'save',entity:'projects',revision:2,cells:{title:'Example',client,budget:0}};
+  await write({...project,cells:{...project.cells,budget:-1}},400);
+  await write({...project,cells:{...project.cells,client:id}},400);
+  await write(project);
+  const pid=(await read()).rows.find((r:Row)=>r.entity==='projects').id;
+  await write({action:'delete',revision:3,id:client},409);
+  await write({...project,id:pid,revision:3,cells:{title:'Updated',client}});
+  assert.equal((await read()).rows.find((r:Row)=>r.id===pid).cells.title,'Updated');
+  await write({action:'delete',revision:4,id:pid});
+  await write({action:'delete',revision:5,id:client});
+  assert.deepEqual((await read()).rows,[]);
 });

@@ -170,6 +170,17 @@ textarea.in{font:13px/1.5 ui-monospace,monospace;height:300px;resize:vertical}
 @media(max-width:640px){#bar{flex-wrap:wrap;justify-content:flex-end}#tabs{flex:1 0 100%}}
 @media(pointer:coarse){.btn.s,.in,.ic,.add{min-height:44px!important}}
 @media(prefers-reduced-motion:no-preference){#drawer{animation:sl .18s ease-out}@keyframes sl{from{transform:translateX(30px);opacity:0}}}
+/* Replace the active view in the document flow, keeping its state for Back. */
+body{grid-template-rows:auto minmax(0,1fr) auto auto}
+#modal{position:static;grid-row:2;overflow:auto;background:var(--bg);align-items:start}
+#modal form{max-height:none}
+body:has(#modal:not([hidden])) #stage,body:has(#modal:not([hidden])) #gate{display:none}
+#drawer{position:static;width:100%;height:100%;box-shadow:none;animation:none}
+#app:has(#drawer:not([hidden])) #shell{display:none}
+#toast{position:static;transform:none;width:100%;max-width:none;grid-row:4;border-radius:0;justify-content:center}
+#hits{position:static;width:100%;max-height:32vh;overflow:auto;box-shadow:none}
+#top:has(#hits:not(:empty)){height:auto;align-items:start}
+#demo{grid-row:3}
 </style></head><body>
 <div id="bar"><div id="tabs" role="group" aria-label="Client workspaces"></div>
 <button id="play" data-a="demo">Play demo</button><button id="undo" data-a="undo">Undo</button><button id="cust" data-a="cust" aria-pressed="false">Customize</button></div>
@@ -448,7 +459,7 @@ const A={
  shut(){if($('#biz'))ask?.ctl.abort();$('#modal').hidden=true;$('#modal').innerHTML=''},
  newclient(){if(!ai||dm)return template();modal(`<h2>What does the business do?</h2><p>Describe it the way you would to a friend. Nexus sets up the words, stages, fields, roles and home screen, with example records.</p><label class="f"><span class="sr">Describe the business</span><textarea class="in say" id="biz" required minlength="3" maxlength="1500" style="min-height:112px"></textarea></label><div class="egs" role="group" aria-label="Examples">${EG.map((t,i)=>`<button type="button" data-a="eg" data-id="${i}">${esc(t)}</button>`).join('')}</div><p class="err" id="bizerr" role="alert"></p><div class="row3"><button class="btn p" id="bizgo">Build the workspace</button><button type="button" class="btn" data-a="template">Use a template</button><button type="button" class="btn" data-a="shut">Cancel</button></div>`,'build');$('#biz').focus()}};
 function template(){modal(`<h2>New client</h2><label class="f">Company name<input class="in" id="nn" required maxlength="40" placeholder="For example, Alder Property Care"></label><div class="grp"><b>Start from</b><div class="tpl">${TPL.map((t,i)=>`<label><input type="radio" name="tp" value="${t[0]}" ${i?'':'checked'}><strong>${t[1]}</strong><small>${t[2]}</small></label>`).join('')}</div></div><div class="two"><label class="f" style="justify-items:start">Brand colour<input type="color" id="nc" value="#1f4fd8"></label><label class="f">Currency<select class="in" id="nu"><option value="">From the template</option>${opts(CUR)}</select></label></div>${X&&!dm?'<label class="k"><input type="checkbox" id="ns">Fill it with sample records</label>':''}<div style="display:flex;gap:10px"><button class="btn p">Create workspace</button><button type="button" class="btn" data-a="shut">Cancel</button></div>`,'client');$('#nn').focus()}
-function modal(h,f='x'){const m=$('#modal');m.innerHTML=`<form data-f="${f}" role="dialog" aria-modal="true">${h}</form>`;m.hidden=false}
+function modal(h,f='x'){const m=$('#modal');m.innerHTML=`<form data-f="${f}" aria-label="Workspace settings">${h}</form>`;m.hidden=false}
 function made(){const t=$('[name=tp]:checked').value,k=SEED[t==='min'?'nor':t](),c=k.cfg,n=$('#nn').value.trim();if(!n)return;c.name=n;c.th.ac=$('#nc').value;if($('#nu').value)c.cur=$('#nu').value;
   if(t==='min'){c.kind='Simple CRM';c.lineTotal=false;c.w={deal:['Deal','Pipeline'],contact:['Contact','Contacts'],order:['Order','Orders'],item:['Item','Items'],invoice:['Invoice','Invoices'],event:['Meeting','Meetings']};c.th={ac:c.th.ac,nav:'side',fill:'light',font:'Figtree',r:8,den:'regular'};c.dealView='board';c.fields=[];c.stages=st('New','Talking','Proposal','Won');c.roles=[{id:'r0',n:'Admin',hide:['orders','stock','invoices','schedule']}];c.home=[{k:'kpi',s:'full'},{k:'stages',s:'half'},{k:'next',s:'half'}];c.mods=MODS;k.data.deals.forEach((d,i)=>{d.value=1200+i*850;d.stage='s'+i%4;d.f={}})}
   return k}
@@ -500,6 +511,7 @@ Object.assign(A,{
  dexit(){const{keep,h}=dm;dm=null;document.body.classList.remove('dm');$('#bar').inert=$('#stage').inert=false;$('#demo').hidden=$('#cur').hidden=true;dload(keep);hist=h;bar();if(location.hash==='#demo')location.hash='';$('#play').focus()}});
 
 /* ---------- Events ---------- */
+document.addEventListener('invalid',e=>{e.preventDefault();if(e.target===e.target.form?.querySelector(':invalid')){toast(e.target.validationMessage);e.target.focus()}},true);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!e.target.closest('#find')&&$('#hits'))$('#hits').innerHTML='';if(!b||b.disabled||b.tagName==='SELECT')return;if(b.closest('#toast'))$('#toast').innerHTML='';A[b.dataset.a](b.dataset,b,e);if(b.closest('#hits')){$('#hits').innerHTML='';$('#q').value=''}});
 document.addEventListener('submit',e=>{e.preventDefault();F[e.target.dataset.f]?.(e.target.dataset.id)});
 document.addEventListener('keydown',e=>{if(dm){if(e.key==='Escape')A.dexit();else if(e.key==='ArrowRight')A.dnext();else if(e.key==='ArrowLeft')A.dback();return}

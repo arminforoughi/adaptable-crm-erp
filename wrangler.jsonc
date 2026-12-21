@@ -1,0 +1,14 @@
+{
+  "$schema":"node_modules/wrangler/config-schema.json",
+  "name":"tellbase",
+  "main":"cloudflare/worker.ts",
+  "compatibility_date":"2026-12-01",
+  "compatibility_flags":["nodejs_compat"],
+  "workers_dev":false,
+  "preview_urls":false,
+  "routes":[{"pattern":"tellbase.app","custom_domain":true}],
+  "build":{"command":"node scripts/bundle-assets.mjs"},
+  "durable_objects":{"bindings":[{"name":"STORE","class_name":"Tellbase"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["Tellbase"]}],
+  "vars":{"NEXUS_MODEL":"auto","APP_URL":"https://tellbase.app"}
+}

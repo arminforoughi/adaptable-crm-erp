@@ -128,7 +128,7 @@ async function ask(o: Nexus, messages: Message[], schema: unknown, signal: Abort
     method: 'POST', signal, headers: { authorization: 'Bearer ' + o.key, 'content-type': 'application/json' },
     body: JSON.stringify({ model: o.model || 'auto', messages, max_tokens: 12000, ...(strict && { response_format: { type: 'json_schema', json_schema: { name: 'setup', schema } } }) }),
   });
-  if (!r.ok) { const body = (await r.text()).slice(0, 300); console.error(`Nexus answered ${r.status}: ${body}`); return { status: r.status }; }
+  if (!r.ok) { await r.body?.cancel(); console.error(`Fireworks answered ${r.status}`); return { status: r.status }; }
   const j: any = await r.json();
   return { status: 200, text: String(j.choices?.[0]?.message?.content ?? ''), model: String(j.model ?? 'unknown'), tokens: Number(j.usage?.total_tokens) || 0 };
 }
@@ -137,7 +137,7 @@ const json = (t: string) => { t = t.replace(/<think>[\s\S]*?<\/think>/g, ''); co
 const why = (e: unknown) => e instanceof z.ZodError ? e.issues.slice(0, 6).map(i => `${i.path.join('.')}: ${i.message}`).join('; ') : (e as Error).message;
 
 /** Asks Nexus, checks the answer and, if it does not fit, sends the problem back once. */
-async function run<T>(o: Nexus, system: string, user: string, schema: z.ZodType, build: (x: any) => T): Promise<{ out: T; by: Receipt }> {
+export async function run<T>(o: Nexus, system: string, user: string, schema: z.ZodType, build: (x: any) => T): Promise<{ out: T; by: Receipt }> {
   if (!o.key) throw new Fail(503, 'Nexus is not connected. Add FIREWORKS_API_KEY to the .env file and restart the server.');
   const shape = z.toJSONSchema(schema), t0 = performance.now(), signal = AbortSignal.timeout(o.timeout ?? 60_000);
   const messages: Message[] = [{ role: 'system', content: `${system}\n${JSON.stringify(shape)}` }, { role: 'user', content: user }];
@@ -147,7 +147,8 @@ async function run<T>(o: Nexus, system: string, user: string, schema: z.ZodType,
       tries++;
       const r = await ask(o, messages, shape, signal, strict);
       if (r.status === 400 && strict) { strict = false; continue; }   // the model behind `auto` may not support enforced schemas
-      if (r.status === 401 || r.status === 403) throw new Fail(502, 'Nexus did not accept the API key. Check FIREWORKS_API_KEY.');
+      if (r.status === 403) throw new Fail(502, 'Fireworks denied model access. Check your plan or set NEXUS_MODEL to a model you can use.');
+      if (r.status === 401) throw new Fail(502, 'Nexus did not accept the API key. Check FIREWORKS_API_KEY.');
       if (r.status === 402 || r.status === 429) throw new Fail(503, 'Nexus is at its limit right now. Try again in a minute.');
       if (r.status !== 200) throw new Fail(502, 'Nexus could not answer. Try again.');
       tokens += r.tokens!;

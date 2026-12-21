@@ -1,0 +1,28 @@
+{
+  "displayName": "Tellbase",
+  "theme": "Light",
+  "radius": "Large",
+  "authkitLogoStyle": "Icon",
+  "emailLogoStyle": "Icon",
+  "lightButtonBackgroundColor": "#192c24",
+  "lightButtonForegroundColor": "#fffdf7",
+  "lightLinkColor": "#192c24",
+  "lightPageBackgroundColor": "#f5f4ec",
+  "darkButtonBackgroundColor": "#e7eddd",
+  "darkButtonForegroundColor": "#192c24",
+  "darkLinkColor": "#e7eddd",
+  "darkPageBackgroundColor": "#192c24",
+  "authkitSignInHeadingText": "Welcome to Tellbase",
+  "authkitSignUpHeadingText": "Create your Tellbase account",
+  "customCssElements": {
+    "authkitBackground": {
+      "css": "background-image: url('https://tellbase.app/hills.jpg'); background-size: cover; background-position: center bottom;"
+    },
+    "authkitCard": {
+      "css": "background: #fffdf7f2; border-radius: 24px; box-shadow: 0 16px 50px #192c2415;"
+    },
+    "authkitButton": {
+      "css": "border-radius: 999px;"
+    }
+  }
+}

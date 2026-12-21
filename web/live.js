@@ -154,11 +154,15 @@ async function check() {
 async function lost() { X.ready = false; W = null; c.S.cur = null; c.toast('You no longer have access to that workspace.'); await enter().catch(() => signedOut()); }
 setInterval(check, 15000);
 addEventListener('visibilitychange', check);
-addEventListener('beforeunload', e => { if (X.ready && (running || pending())) { flush(); e.preventDefault(); } });
+// Never show a leave-page dialog. Best-effort delivery complements inline save status.
+addEventListener('pagehide', () => {
+  if (!X.ready || !W || running || !pending()) return;
+  api(`w/${W.id}/sync`, diff().body, {keepalive:true}).catch(() => {});
+});
 
 /* ---------- Sign-in screens ---------- */
 document.head.insertAdjacentHTML('beforeend', `<style>
-#gate{position:fixed;inset:0;z-index:45;background:var(--bg);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);overflow:auto;--r:8px;--ac:light-dark(#111113,#fff);--on:light-dark(#fff,#111)}
+body:has(#gate:not([hidden])) :is(#stage,#bar){display:none}#gate{grid-row:1/3;background:var(--bg);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);overflow:auto;--r:8px;--ac:light-dark(#111113,#fff);--on:light-dark(#fff,#111)}
 #gate[hidden]{display:none}#gate>div{background:#ffb800;display:grid;grid-template-rows:5fr 3fr 4fr}#gate>div i:nth-child(1){background:#ffb800}#gate>div i:nth-child(2){background:#c2281d}#gate>div i:nth-child(3){background:#007c89}
 #gate section{align-self:center;padding:32px clamp(20px,7vw,96px);display:grid;gap:18px;max-width:640px;width:100%;justify-items:start}#gate h1{font-size:36px;line-height:1.1}#gate form{display:grid;gap:14px;width:100%;max-width:380px}#gate p{max-width:52ch}
 #gate .btn{justify-self:start}.err{color:var(--bad);font-weight:600}.err:empty{display:none}
@@ -174,7 +178,13 @@ function gate(html, submit) { onGate = submit; $('#gate').hidden = !html; $('#ba
 const field = (id, label, type, auto, ex = '') => `<label class="f">${label}<input class="in" id="${id}" type="${type}" autocomplete="${auto}" required ${ex}></label>`;
 const form = (h, body, btn) => `<h1>${h}</h1><form data-f="gate">${body}<p class="err" id="gerr" role="alert"></p><button class="btn p">${btn}</button></form>`;
 const NEWPW = 'minlength="10" maxlength="200"';
+async function authKit(invite) {
+  const r = await fetch('/auth/start', {method:'POST',headers:{'x-crm':'1','content-type':'application/json'},body:JSON.stringify({to:'/crm', invite})});
+  if (!r.ok) return gate('<h1>Unable to start sign-in</h1>');
+  location.assign((await r.json()).url);
+}
 function login(note = '') {
+  if (me?.workos) return authKit();
   gate(form('Sign in', (note ? `<p>${c.esc(note)}</p>` : '') + field('ge', 'Email', 'email', 'username') + field('gp', 'Password', 'password', 'current-password') + '<p class="mut">Forgot your password? Ask the person who invited you for a reset link.</p>', 'Sign in'),
     async () => { await api('login', { email: $('#ge').value, password: $('#gp').value }); await enter(); });
 }
@@ -190,6 +200,7 @@ async function boot(ctx) {
     if (m?.[1] === 'link') return await link(m[2]);
     await enter();
   } catch (e) {
+    if (e.status === 401 && e.body?.workos) return authKit();
     if (e.status === 401 && e.body?.setup) {
       if (!m) return gate('<h1>Almost ready</h1><p>This server has no owner yet. Open the setup link that it printed when it started.</p>');
       return gate(form('Create the owner account', '<p>The owner can create client workspaces and open all of them.</p>' + field('gn', 'Your name', 'text', 'name') + field('ge', 'Email', 'email', 'username') + field('gp', 'Password, at least 10 characters', 'password', 'new-password', NEWPW), 'Create account'),
@@ -203,6 +214,7 @@ async function link(token) {
   let l; try { l = await api('link/info', { token }); } catch (e) { return gate(`<h1>This link doesn't work</h1><p>${c.esc(e.message)}</p><button class="btn" data-a="tologin">Go to sign in</button>`); }
   const who = `<label class="f">Email<input class="in" value="${c.esc(l.email)}" type="email" autocomplete="username" readonly></label>`, fresh = field('gp', 'New password, at least 10 characters', 'password', 'new-password', NEWPW);
   const go = async () => { const r = await api('link/accept', { token, name: $('#gn')?.value, password: $('#gp').value }); await enter(r.workspace); };
+  if (l.workos) return authKit(token);
   if (l.kind === 'reset') return gate(form('Choose a new password', who + fresh, 'Save and sign in'), go);
   gate(form(`Join ${c.esc(l.workspace)}`, l.hasAccount ? '<p>You already have an account. Sign in to add this workspace to it.</p>' + who + field('gp', 'Password', 'password', 'current-password') : field('gn', 'Your name', 'text', 'name') + who + fresh, 'Join'), go);
 }
@@ -250,8 +262,8 @@ function wire() {
     try { await onGate(); } catch (e) { err.textContent = e instanceof Refused ? e.message : "Can't reach the server. Try again in a moment."; } finally { b.disabled = false; }
   };
   A.tologin = () => login();
-  A.logout = async () => { if (W && !await flush()) return c.toast('Your last change is not saved yet. Try again in a moment.'); await api('logout', {}).catch(() => {}); X.ready = false; W = null; location.reload(); };
-  A.account = () => c.modal(`<h2>${c.esc(me.user.name)}</h2><p>${c.esc(me.user.email)}</p><h3>Change password</h3>${field('pc', 'Current password', 'password', 'current-password')}${field('pn', 'New password, at least 10 characters', 'password', 'new-password', NEWPW)}<p class="mut">This signs you out on your other devices.</p><div class="row2"><button class="btn p">Change password</button> <button type="button" class="btn" data-a="logout">Sign out</button> <button type="button" class="btn" data-a="shut">Close</button></div>`, 'pass');
+  A.logout = async () => { if (W && !await flush()) return c.toast('Your last change is not saved yet. Try again in a moment.'); const out = await api('logout', {}).catch(() => ({})); if(out.url)return location.assign(out.url); X.ready = false; W = null; location.reload(); };
+  A.account = () => me.workos ? c.modal(`<h2>${c.esc(me.user.name)}</h2><p>Signed in through WorkOS</p><button class="btn" data-a="logout">Sign out</button>`) : c.modal(`<h2>${c.esc(me.user.name)}</h2><p>${c.esc(me.user.email)}</p><h3>Change password</h3>${field('pc', 'Current password', 'password', 'current-password')}${field('pn', 'New password, at least 10 characters', 'password', 'new-password', NEWPW)}<p class="mut">This signs you out on your other devices.</p><div class="row2"><button class="btn p">Change password</button> <button type="button" class="btn" data-a="logout">Sign out</button> <button type="button" class="btn" data-a="shut">Close</button></div>`, 'pass');
   F.pass = async () => { try { await api('password', { current: $('#pc').value, next: $('#pn').value }); A.shut(); c.toast('Password changed'); } catch (e) { c.toast(e.message); } };
 
   /* Team */
@@ -263,7 +275,7 @@ function wire() {
     if (c.dm) return '<p>Team members are managed in your own workspaces.</p>';
     if (!T) { team(); return '<p>Loading…</p>'; }
     return `<p>People only see and change what their role allows. Set that up under Menu. Administrators can do everything here.</p>
-    <div class="rows">${T.members.map(m => `<div class="mem"><div><b>${c.esc(m.name)}</b></div><small>${c.esc(m.email)}</small><div><select class="in" aria-label="Role for ${c.esc(m.name)}" data-mem="${c.esc(m.id)}">${roles(m.role)}</select><label class="k"><input type="checkbox" data-mem="${c.esc(m.id)}" ${m.admin ? 'checked' : ''}>Administrator</label></div><div>${T.studio ? `<button class="btn s" data-a="resetpw" data-id="${c.esc(m.id)}">Password reset link</button>` : ''}<button class="btn s" data-a="rmmem" data-id="${c.esc(m.id)}">Remove</button></div></div>`).join('') || '<p class="mut">Nobody has joined yet.</p>'}
+    <div class="rows">${T.members.map(m => `<div class="mem"><div><b>${c.esc(m.name)}</b></div><small>${c.esc(m.email)}</small><div><select class="in" aria-label="Role for ${c.esc(m.name)}" data-mem="${c.esc(m.id)}">${roles(m.role)}</select><label class="k"><input type="checkbox" data-mem="${c.esc(m.id)}" ${m.admin ? 'checked' : ''}>Administrator</label></div><div>${T.studio && !me.workos ? `<button class="btn s" data-a="resetpw" data-id="${c.esc(m.id)}">Password reset link</button>` : ''}<button class="btn s" data-a="rmmem" data-id="${c.esc(m.id)}">Remove</button></div></div>`).join('') || '<p class="mut">Nobody has joined yet.</p>'}
     ${T.invites.map(i => `<div class="mem"><b>${c.esc(i.email)}</b><small>Invited as ${rname(i.role)}${i.admin ? ', administrator' : ''}</small><div><button class="btn s" data-a="rminv" data-id="${c.esc(i.id)}">Cancel invitation</button></div></div>`).join('')}</div>
     <form data-f="invite" class="grp"><b>Invite someone</b><input class="in" id="ie" type="email" required placeholder="Email" aria-label="Email"><select class="in" id="ir" aria-label="Role">${roles()}</select><label class="k"><input type="checkbox" id="ia">Administrator</label><button class="btn p">Create invitation link</button></form>
     ${T.studio ? '<button class="btn" data-a="archive">Archive this workspace</button>' : ''}`;
@@ -272,10 +284,10 @@ function wire() {
   F.invite = () => { const email = $('#ie').value; return tell(`w/${W.id}/invite`, { email, role: $('#ir').value, admin: $('#ia').checked }, showLink('Send this link', `Only ${c.esc(email)} should get it. It works once, for seven days, and is not shown again.`)); };
   A.rminv = e => tell(`w/${W.id}/invite/${e.id}/cancel`, {});
   A.resetpw = e => tell(`users/${e.id}/reset-link`, {}, showLink('Password reset link', 'It works once, for one day, and lets whoever opens it choose a new password. Send it only to that person.'));
-  const confirm = (h, p, btn, a, id = '') => c.modal(`<h2>${h}</h2><p>${p}</p><div><button type="button" class="btn p" data-a="${a}" data-id="${c.esc(id)}">${btn}</button> <button type="button" class="btn" data-a="shut">Cancel</button></div>`);
-  A.rmmem = e => confirm(`Remove ${c.esc(T.members.find(m => m.id === e.id)?.name)}?`, 'They lose access to this workspace straight away. What they entered stays.', 'Remove', 'rmmem2', e.id);
+  const reviewChange = (h, p, btn, a, id = '') => c.modal(`<h2>${h}</h2><p>${p}</p><div><button type="button" class="btn p" data-a="${a}" data-id="${c.esc(id)}">${btn}</button> <button type="button" class="btn" data-a="shut">Cancel</button></div>`);
+  A.rmmem = e => reviewChange(`Remove ${c.esc(T.members.find(m => m.id === e.id)?.name)}?`, 'They lose access to this workspace straight away. What they entered stays.', 'Remove', 'rmmem2', e.id);
   A.rmmem2 = e => { A.shut(); return tell(`w/${W.id}/member/${e.id}/remove`, {}); };
-  A.archive = () => confirm(`Archive ${c.esc(c.C().name)}?`, 'Nobody will be able to open it. Its records stay in the database, but there is no button to bring it back.', 'Archive', 'archive2');
+  A.archive = () => reviewChange(`Archive ${c.esc(c.C().name)}?`, 'Nobody will be able to open it. Its records stay in the database, but there is no button to bring it back.', 'Archive', 'archive2');
   A.archive2 = async () => { A.shut(); try { if (!await flush()) return; await api(`w/${W.id}/archive`, {}); X.ready = false; W = null; c.S.cur = null; c.u.cust = false; await enter(); } catch (e) { c.toast(e.message); } };
   document.addEventListener('change', e => { const id = e.target.dataset?.mem; if (!id) return; const b = e.target.closest('.mem'); tell(`w/${W.id}/member/${id}`, { role: b.querySelector('select').value, admin: b.querySelector('input').checked }); });
 }

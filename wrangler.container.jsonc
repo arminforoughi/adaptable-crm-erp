@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "adaptable-crm",
+  "main": "cloudflare/container.ts",
+  "compatibility_date": "2026-12-01",
+  "containers": [{
+    "class_name": "Studio",
+    "image": "./Dockerfile",
+    "max_instances": 1,
+    "instance_type": "basic"
+  }],
+  "durable_objects": {"bindings":[{"name":"STUDIO","class_name":"Studio"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["Studio"]}],
+  "vars": {"NEXUS_MODEL":"auto"}
+}

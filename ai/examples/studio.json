@@ -1,0 +1,33 @@
+{
+  "name": "Studio Desk",
+  "accent": "#236658",
+  "layout": "side",
+  "entities": [
+    {
+      "key": "clients",
+      "label": "Clients",
+      "view": "cards",
+      "fields": [
+        { "key": "name", "label": "Client name", "type": "text", "required": true },
+        { "key": "email", "label": "Email", "type": "email", "unique": true }
+      ]
+    },
+    {
+      "key": "projects",
+      "label": "Projects",
+      "view": "table",
+      "fields": [
+        { "key": "title", "label": "Project", "type": "text", "required": true },
+        { "key": "client", "label": "Client", "type": "ref", "target": "clients" },
+        {
+          "key": "status",
+          "label": "Stage",
+          "type": "select",
+          "options": ["Brief", "Design", "Review", "Complete"]
+        },
+        { "key": "budget", "label": "Budget", "type": "number", "min": 0 },
+        { "key": "due", "label": "Due date", "type": "date" }
+      ]
+    }
+  ]
+}
